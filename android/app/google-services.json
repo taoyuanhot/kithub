@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "225986107603",
+    "project_id": "kithub-69439",
+    "storage_bucket": "kithub-69439.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:225986107603:android:97a8adea478cd7c9185c26",
+        "android_client_info": {
+          "package_name": "com.example.kithub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhIR4C_g7cdeJdst2gqBzXZkj38MXhH3M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

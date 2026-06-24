@@ -1,0 +1,277 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/cupertino.dart';
+
+import '../data/services/item_service.dart';
+import '../data/services/user_service.dart';
+import '../pages/home_feed_page.dart';
+import '../pages/items_page.dart';
+import '../pages/login_page.dart';
+import '../pages/my_bookings_page.dart';
+import '../pages/notices_page.dart';
+import '../pages/people_page.dart';
+import '../pages/profile_page.dart';
+import '../widgets/brand.dart';
+
+class KithubApp extends StatelessWidget {
+  const KithubApp({super.key, this.home});
+
+  final Widget? home;
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoApp(
+      title: 'Kithub',
+      theme: const CupertinoThemeData(
+        brightness: Brightness.light,
+        primaryColor: CupertinoColors.activeBlue,
+      ),
+      home: home ?? const AuthGate(),
+    );
+  }
+}
+
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const CupertinoPageScaffold(
+            child: Center(child: CupertinoActivityIndicator()),
+          );
+        }
+
+        final user = snapshot.data;
+        if (user == null) {
+          return const LoginPage();
+        }
+
+        return _BootstrapGate(user: user);
+      },
+    );
+  }
+}
+
+class _BootstrapGate extends StatefulWidget {
+  const _BootstrapGate({required this.user});
+
+  final User user;
+
+  @override
+  State<_BootstrapGate> createState() => _BootstrapGateState();
+}
+
+class _BootstrapGateState extends State<_BootstrapGate> {
+  late Future<void> _bootstrapFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _bootstrapFuture = _bootstrap();
+  }
+
+  Future<void> _bootstrap() async {
+    await UserService().ensureUserBootstrap(
+      userId: widget.user.uid,
+      displayName: widget.user.displayName ?? 'Kithub Guest',
+      email: widget.user.email,
+      phone: widget.user.phoneNumber,
+      photoUrl: widget.user.photoURL,
+      authProvider: widget.user.isAnonymous ? 'anonymous' : 'firebase',
+    );
+    await ItemService().refreshVisibilityForOwner(widget.user.uid);
+  }
+
+  void _retry() {
+    setState(() {
+      _bootstrapFuture = _bootstrap();
+    });
+  }
+
+  Future<void> _signOut() {
+    return FirebaseAuth.instance.signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: _bootstrapFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const CupertinoPageScaffold(
+            navigationBar: CupertinoNavigationBar(
+              leading: KithubNavBrand(),
+              middle: SizedBox.shrink(),
+            ),
+            child: Center(child: CupertinoActivityIndicator()),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return _BootstrapErrorPage(
+            error: snapshot.error!,
+            onRetry: _retry,
+            onSignOut: _signOut,
+          );
+        }
+
+        return KithubTabScaffold(userId: widget.user.uid);
+      },
+    );
+  }
+}
+
+class _BootstrapErrorPage extends StatelessWidget {
+  const _BootstrapErrorPage({
+    required this.error,
+    required this.onRetry,
+    required this.onSignOut,
+  });
+
+  final Object error;
+  final VoidCallback onRetry;
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoPageScaffold(
+      navigationBar: const CupertinoNavigationBar(
+        leading: KithubNavBrand(),
+        middle: SizedBox.shrink(),
+      ),
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(
+                    CupertinoIcons.exclamationmark_triangle,
+                    size: 44,
+                    color: CupertinoColors.systemRed,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Firestore is not reachable',
+                    textAlign: TextAlign.center,
+                    style: CupertinoTheme.of(
+                      context,
+                    ).textTheme.navLargeTitleTextStyle,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    error.toString(),
+                    textAlign: TextAlign.center,
+                    style: CupertinoTheme.of(context).textTheme.textStyle
+                        .copyWith(color: CupertinoColors.systemRed),
+                  ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Check Firebase Console: Firestore Database is created, Anonymous Auth is enabled, and rules/indexes are deployed. Then retry.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  CupertinoButton.filled(
+                    onPressed: onRetry,
+                    child: const Text('Retry'),
+                  ),
+                  CupertinoButton(
+                    onPressed: onSignOut,
+                    child: const Text('Sign Out'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class KithubTabScaffold extends StatelessWidget {
+  const KithubTabScaffold({
+    super.key,
+    this.userId = 'test-user',
+    this.useLiveData = true,
+  });
+
+  final String userId;
+  final bool useLiveData;
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoTabScaffold(
+      tabBar: CupertinoTabBar(
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.cart),
+            label: 'Market',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.cube_box),
+            label: 'Items',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.person_2),
+            label: 'People',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.chat_bubble_2),
+            label: 'Notices',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.calendar),
+            label: 'Bookings',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(CupertinoIcons.person),
+            label: 'Profile',
+          ),
+        ],
+      ),
+      tabBuilder: (context, index) {
+        if (!useLiveData) {
+          return switch (index) {
+            0 => const _PlaceholderTab(title: 'Market'),
+            1 => const _PlaceholderTab(title: 'Items'),
+            2 => const _PlaceholderTab(title: 'People'),
+            3 => const _PlaceholderTab(title: 'Notices'),
+            4 => const _PlaceholderTab(title: 'Bookings'),
+            _ => const _PlaceholderTab(title: 'Profile'),
+          };
+        }
+
+        return switch (index) {
+          0 => HomeFeedPage(userId: userId),
+          1 => ItemsPage(userId: userId),
+          2 => PeoplePage(userId: userId),
+          3 => NoticesPage(userId: userId),
+          4 => MyBookingsPage(userId: userId),
+          _ => ProfilePage(userId: userId),
+        };
+      },
+    );
+  }
+}
+
+class _PlaceholderTab extends StatelessWidget {
+  const _PlaceholderTab({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoPageScaffold(
+      navigationBar: CupertinoNavigationBar(middle: KithubNavTitle(title)),
+      child: const SafeArea(child: Center(child: Text('Kithub'))),
+    );
+  }
+}
