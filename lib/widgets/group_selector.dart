@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 
+import 'kithub_ui.dart';
+
 class GroupSelector extends StatelessWidget {
   const GroupSelector({
     super.key,
@@ -17,7 +19,10 @@ class GroupSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     if (groups.isEmpty) {
       return CupertinoListSection.insetGrouped(
-        header: const Text('Visibility'),
+        margin: KithubUi.sectionMargin,
+        backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+        decoration: KithubUi.sectionDecoration(context),
+        header: Text('Visibility', style: KithubUi.titleStyle(context)),
         children: const [
           CupertinoListTile(
             leading: Icon(CupertinoIcons.lock),
@@ -29,7 +34,10 @@ class GroupSelector extends StatelessWidget {
     }
 
     return CupertinoListSection.insetGrouped(
-      header: const Text('Visibility'),
+      margin: KithubUi.sectionMargin,
+      backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+      decoration: KithubUi.sectionDecoration(context),
+      header: Text('Visibility', style: KithubUi.titleStyle(context)),
       footer: const Text(
         'Selected groups can see this item. You are always included.',
       ),

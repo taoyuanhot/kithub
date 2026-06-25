@@ -9,6 +9,7 @@ import '../widgets/booking_availability.dart';
 import '../widgets/brand.dart';
 import '../widgets/date_range_calendar.dart';
 import '../widgets/item_cover_thumbnail.dart';
+import '../widgets/kithub_ui.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
@@ -186,7 +187,14 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
               child: ListView(
                 children: [
                   CupertinoListSection.insetGrouped(
-                    header: Text(_titleForMode(widget.mode)),
+                    margin: KithubUi.sectionMargin,
+                    backgroundColor:
+                        CupertinoColors.secondarySystemGroupedBackground,
+                    decoration: KithubUi.sectionDecoration(context),
+                    header: Text(
+                      _titleForMode(widget.mode),
+                      style: KithubUi.titleStyle(context),
+                    ),
                     children: [
                       CupertinoListTile(
                         leading: const Icon(CupertinoIcons.calendar),
@@ -216,7 +224,14 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                     ownerUserId: booking['owner_user_id'] as String? ?? '',
                   ),
                   CupertinoListSection.insetGrouped(
-                    header: const Text('Actions'),
+                    margin: KithubUi.sectionMargin,
+                    backgroundColor:
+                        CupertinoColors.secondarySystemGroupedBackground,
+                    decoration: KithubUi.sectionDecoration(context),
+                    header: Text(
+                      'Actions',
+                      style: KithubUi.titleStyle(context),
+                    ),
                     children: [
                       if (isOwner || isBorrower)
                         CupertinoListTile(
@@ -428,7 +443,10 @@ class _ItemSummary extends StatelessWidget {
       builder: (context, snapshot) {
         final item = snapshot.data?.data();
         return CupertinoListSection.insetGrouped(
-          header: const Text('Item'),
+          margin: KithubUi.sectionMargin,
+          backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+          decoration: KithubUi.sectionDecoration(context),
+          header: Text('Item', style: KithubUi.titleStyle(context)),
           children: [
             CupertinoListTile(
               leading: ItemCoverThumbnail(
@@ -501,7 +519,14 @@ class _BorrowerSummary extends StatelessWidget {
                     .map((id) => namesById[id] ?? id)
                     .toList();
                 return CupertinoListSection.insetGrouped(
-                  header: const Text('Borrower Profile'),
+                  margin: KithubUi.sectionMargin,
+                  backgroundColor:
+                      CupertinoColors.secondarySystemGroupedBackground,
+                  decoration: KithubUi.sectionDecoration(context),
+                  header: Text(
+                    'Borrower Profile',
+                    style: KithubUi.titleStyle(context),
+                  ),
                   children: [
                     CupertinoListTile(
                       leading: ProfileAvatar(

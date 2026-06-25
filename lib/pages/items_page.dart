@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import '../data/services/item_service.dart';
 import '../widgets/brand.dart';
 import '../widgets/item_thumbnail.dart';
+import '../widgets/kithub_ui.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 import 'create_item_page.dart';
@@ -234,7 +235,7 @@ class _OwnedItemRow extends StatelessWidget {
         color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
           context,
         ),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(KithubUi.radius),
       ),
       child: Row(
         children: [

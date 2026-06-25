@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../widgets/brand.dart';
+import '../widgets/kithub_ui.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 import 'friends_page.dart';
@@ -24,7 +25,14 @@ class PeoplePage extends StatelessWidget {
           child: ListView(
             children: [
               CupertinoListSection.insetGrouped(
-                header: const Text('Authorization'),
+                margin: KithubUi.sectionMargin,
+                backgroundColor:
+                    CupertinoColors.secondarySystemGroupedBackground,
+                decoration: KithubUi.sectionDecoration(context),
+                header: Text(
+                  'Authorization',
+                  style: KithubUi.titleStyle(context),
+                ),
                 children: [
                   CupertinoListTile(
                     leading: const Icon(CupertinoIcons.person_2_square_stack),

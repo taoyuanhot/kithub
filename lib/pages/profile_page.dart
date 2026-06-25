@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../data/services/user_service.dart';
 import '../widgets/brand.dart';
+import '../widgets/kithub_ui.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 import 'address_book_page.dart';
@@ -51,22 +52,19 @@ class ProfilePage extends StatelessWidget {
         child: WebPageContainer(
           child: ListView(
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: KithubLogo(
-                    variant: KithubLogoVariant.word,
-                    height: 34,
-                  ),
-                ),
-              ),
               StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                 stream: UserService().watchUserProfile(userId),
                 builder: (context, snapshot) {
                   final profile = snapshot.data?.data();
                   return CupertinoListSection.insetGrouped(
-                    header: const Text('Account'),
+                    margin: KithubUi.sectionMargin,
+                    backgroundColor:
+                        CupertinoColors.secondarySystemGroupedBackground,
+                    decoration: KithubUi.sectionDecoration(context),
+                    header: Text(
+                      'Account',
+                      style: KithubUi.titleStyle(context),
+                    ),
                     children: [
                       CupertinoListTile(
                         leading: _ProfileAvatar(
@@ -96,7 +94,11 @@ class ProfilePage extends StatelessWidget {
                 },
               ),
               CupertinoListSection.insetGrouped(
-                header: const Text('Settings'),
+                margin: KithubUi.sectionMargin,
+                backgroundColor:
+                    CupertinoColors.secondarySystemGroupedBackground,
+                decoration: KithubUi.sectionDecoration(context),
+                header: Text('Settings', style: KithubUi.titleStyle(context)),
                 children: [
                   CupertinoListTile(
                     leading: const Icon(CupertinoIcons.location),

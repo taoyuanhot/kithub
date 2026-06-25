@@ -25,7 +25,9 @@ class ShareImageService {
       ..lineWidth = 3
       ..strokeRect(60, 60, 1080, 1480);
 
-    final logo = await _loadImage('/assets/assets/logo/kithub_ico_full.png');
+    final logo = await _loadImage(
+      '/assets/assets/logo/web/kithub_ico_full.png',
+    );
     if (logo != null) {
       ctx.drawImageScaled(logo, 80, 82, 230, 58);
     } else {

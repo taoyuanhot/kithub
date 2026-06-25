@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../app/app_version.dart';
 import '../pages/report_issue_page.dart';
 
 class ReportIssueButton extends StatelessWidget {
@@ -29,7 +30,22 @@ class ReportIssueButton extends StatelessWidget {
           ),
         );
       },
-      child: const Icon(CupertinoIcons.exclamationmark_bubble),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(CupertinoIcons.exclamationmark_bubble),
+          SizedBox(width: 4),
+          Text(
+            AppVersion.label,
+            style: TextStyle(
+              inherit: true,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

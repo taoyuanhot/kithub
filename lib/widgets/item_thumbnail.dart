@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
+import 'kithub_ui.dart';
+
 class ItemThumbnail extends StatelessWidget {
   const ItemThumbnail({super.key, required this.imageUrl, this.size = 48});
 
@@ -10,7 +12,7 @@ class ItemThumbnail extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = imageUrl;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(KithubUi.radius),
       child: Container(
         width: size,
         height: size,

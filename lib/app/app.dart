@@ -24,6 +24,26 @@ class KithubApp extends StatelessWidget {
       theme: const CupertinoThemeData(
         brightness: Brightness.light,
         primaryColor: CupertinoColors.activeBlue,
+        textTheme: CupertinoTextThemeData(
+          textStyle: TextStyle(
+            fontSize: 16,
+            color: CupertinoColors.label,
+            letterSpacing: 0,
+          ),
+          navTitleTextStyle: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w700,
+            color: CupertinoColors.label,
+            letterSpacing: 0,
+          ),
+          navLargeTitleTextStyle: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            color: CupertinoColors.label,
+            letterSpacing: 0,
+          ),
+          tabLabelTextStyle: TextStyle(fontSize: 12, letterSpacing: 0),
+        ),
       ),
       home: home ?? const AuthGate(),
     );

@@ -5,6 +5,7 @@ import '../data/services/item_service.dart';
 import '../data/services/user_service.dart';
 import '../widgets/brand.dart';
 import '../widgets/item_thumbnail.dart';
+import '../widgets/kithub_ui.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 import 'item_detail_page.dart';
@@ -88,7 +89,7 @@ class _HomeFeedPageState extends State<HomeFeedPage> {
                 });
             return WebPageContainer(
               child: ListView.separated(
-                padding: EdgeInsets.zero,
+                padding: const EdgeInsets.only(bottom: 20),
                 itemCount: items.isEmpty ? 2 : items.length + 1,
                 separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
@@ -160,7 +161,7 @@ class _ItemRow extends StatelessWidget {
           color: CupertinoColors.secondarySystemGroupedBackground.resolveFrom(
             context,
           ),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(KithubUi.radius),
         ),
         child: Row(
           children: [

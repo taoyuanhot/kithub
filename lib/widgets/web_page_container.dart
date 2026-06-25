@@ -1,11 +1,13 @@
 import 'package:flutter/cupertino.dart';
 
+import 'kithub_ui.dart';
+
 class WebPageContainer extends StatelessWidget {
   const WebPageContainer({
     super.key,
     required this.child,
     this.maxWidth = 1040,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = KithubUi.pageInsets,
   });
 
   final Widget child;

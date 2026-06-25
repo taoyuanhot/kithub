@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import '../data/services/image_upload_service.dart';
 import '../data/services/user_service.dart';
 import '../widgets/brand.dart';
+import '../widgets/kithub_ui.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 
@@ -126,7 +127,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
               child: ListView(
                 children: [
                   CupertinoListSection.insetGrouped(
-                    header: const Text('Current Account'),
+                    margin: KithubUi.sectionMargin,
+                    backgroundColor:
+                        CupertinoColors.secondarySystemGroupedBackground,
+                    decoration: KithubUi.sectionDecoration(context),
+                    header: Text(
+                      'Current Account',
+                      style: KithubUi.titleStyle(context),
+                    ),
                     children: [
                       CupertinoListTile(
                         leading: _Avatar(
@@ -156,7 +164,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     ],
                   ),
                   CupertinoFormSection.insetGrouped(
-                    header: const Text('Profile'),
+                    margin: KithubUi.sectionMargin,
+                    backgroundColor:
+                        CupertinoColors.secondarySystemGroupedBackground,
+                    decoration: KithubUi.sectionDecoration(context),
+                    header: Text(
+                      'Profile',
+                      style: KithubUi.titleStyle(context),
+                    ),
                     children: [
                       CupertinoTextFormFieldRow(
                         controller: _displayNameController,

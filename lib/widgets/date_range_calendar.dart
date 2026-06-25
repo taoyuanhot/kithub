@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
+import 'kithub_ui.dart';
+
 class DateRangeCalendar extends StatelessWidget {
   const DateRangeCalendar({
     super.key,
@@ -38,7 +40,11 @@ class DateRangeCalendar extends StatelessWidget {
             constraints: BoxConstraints(maxWidth: useTwoMonths ? 960 : 620),
             child: Column(
               children: [
-                _SelectionSummary(startDate: startDate, endDate: endDate),
+                _SelectionSummary(
+                  startDate: startDate,
+                  endDate: endDate,
+                  useTwoColumns: useTwoMonths,
+                ),
                 const SizedBox(height: 16),
                 if (useTwoMonths)
                   Row(
@@ -90,57 +96,107 @@ class DateRangeCalendar extends StatelessWidget {
 }
 
 class _SelectionSummary extends StatelessWidget {
-  const _SelectionSummary({required this.startDate, required this.endDate});
+  const _SelectionSummary({
+    required this.startDate,
+    required this.endDate,
+    required this.useTwoColumns,
+  });
 
   final DateTime? startDate;
   final DateTime? endDate;
+  final bool useTwoColumns;
 
   @override
   Widget build(BuildContext context) {
     final textStyle = CupertinoTheme.of(context).textTheme.textStyle;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: CupertinoColors.systemGrey6.resolveFrom(context),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
+    if (useTwoColumns) {
+      return Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _SummaryDate(
-                  label: 'Start',
-                  value: startDate == null
-                      ? 'Select start'
-                      : formatDateOnly(startDate!),
+          Expanded(
+            child: _SummaryCard(
+              child: _SummaryDate(
+                label: 'Start',
+                value: startDate == null
+                    ? 'Select start'
+                    : formatDateOnly(startDate!),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 34,
+            child: Center(
+              child: Text(
+                'TO',
+                style: textStyle.copyWith(
+                  color: CupertinoColors.secondaryLabel.resolveFrom(context),
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0,
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  'TO',
-                  style: textStyle.copyWith(
-                    color: CupertinoColors.secondaryLabel.resolveFrom(context),
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0,
-                  ),
-                ),
+            ),
+          ),
+          Expanded(
+            child: _SummaryCard(
+              child: _SummaryDate(
+                label: 'End',
+                value: endDate == null
+                    ? 'Select end'
+                    : formatDateOnly(endDate!),
+                alignEnd: true,
               ),
-              Expanded(
-                child: _SummaryDate(
-                  label: 'End',
-                  value: endDate == null
-                      ? 'Select end'
-                      : formatDateOnly(endDate!),
-                  alignEnd: true,
-                ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return _SummaryCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: _SummaryDate(
+              label: 'Start',
+              value: startDate == null
+                  ? 'Select start'
+                  : formatDateOnly(startDate!),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              'TO',
+              style: textStyle.copyWith(
+                color: CupertinoColors.secondaryLabel.resolveFrom(context),
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0,
               ),
-            ],
+            ),
+          ),
+          Expanded(
+            child: _SummaryDate(
+              label: 'End',
+              value: endDate == null ? 'Select end' : formatDateOnly(endDate!),
+              alignEnd: true,
+            ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: KithubUi.softPanelDecoration(context),
+      child: child,
     );
   }
 }
@@ -293,7 +349,7 @@ class _MonthView extends StatelessWidget {
                         height: 36,
                         decoration: BoxDecoration(
                           color: CupertinoColors.systemBlue.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: BorderRadius.circular(KithubUi.radius),
                         ),
                       ),
                     ),

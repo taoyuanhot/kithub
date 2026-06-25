@@ -7,6 +7,7 @@ import '../data/services/user_service.dart';
 import '../widgets/brand.dart';
 import '../widgets/item_cover_thumbnail.dart';
 import '../widgets/item_thumbnail.dart';
+import '../widgets/kithub_ui.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 import 'booking_detail_page.dart';
@@ -85,7 +86,14 @@ class ItemDetailPage extends StatelessWidget {
                     isOwner: isOwner,
                   ),
                   CupertinoListSection.insetGrouped(
-                    header: const Text('Details'),
+                    margin: KithubUi.sectionMargin,
+                    backgroundColor:
+                        CupertinoColors.secondarySystemGroupedBackground,
+                    decoration: KithubUi.sectionDecoration(context),
+                    header: Text(
+                      'Details',
+                      style: KithubUi.titleStyle(context),
+                    ),
                     children: [
                       CupertinoListTile(
                         leading: ItemCoverThumbnail(
@@ -148,7 +156,14 @@ class ItemDetailPage extends StatelessWidget {
                   ),
                   if (isOwner)
                     CupertinoListSection.insetGrouped(
-                      header: const Text('Owner Actions'),
+                      margin: KithubUi.sectionMargin,
+                      backgroundColor:
+                          CupertinoColors.secondarySystemGroupedBackground,
+                      decoration: KithubUi.sectionDecoration(context),
+                      header: Text(
+                        'Owner Actions',
+                        style: KithubUi.titleStyle(context),
+                      ),
                       children: [
                         CupertinoListTile(
                           leading: const Icon(CupertinoIcons.pencil),
@@ -262,7 +277,13 @@ class _UnavailableSectionState extends State<_UnavailableSection> {
           });
 
         return CupertinoListSection.insetGrouped(
-          header: const Text('Unavailable Blocks'),
+          margin: KithubUi.sectionMargin,
+          backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+          decoration: KithubUi.sectionDecoration(context),
+          header: Text(
+            'Unavailable Blocks',
+            style: KithubUi.titleStyle(context),
+          ),
           children: [
             if (snapshot.hasError)
               CupertinoListTile(
@@ -369,7 +390,10 @@ class _ImageSectionState extends State<_ImageSection> {
                 child: _LargePhotoGallery(imageUrls: imageUrls),
               ),
             CupertinoListSection.insetGrouped(
-              header: const Text('Images'),
+              margin: KithubUi.sectionMargin,
+              backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+              decoration: KithubUi.sectionDecoration(context),
+              header: Text('Images', style: KithubUi.titleStyle(context)),
               children: [
                 if (widget.isOwner)
                   CupertinoListTile(
@@ -467,7 +491,7 @@ class _LargePhotoGalleryState extends State<_LargePhotoGallery> {
                 itemCount: widget.imageUrls.length,
                 onPageChanged: (value) => setState(() => _index = value),
                 itemBuilder: (context, index) => ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(KithubUi.radius),
                   child: ColoredBox(
                     color: CupertinoColors.systemGrey6.resolveFrom(context),
                     child: Center(
@@ -608,7 +632,10 @@ class _BookingSectionState extends State<_BookingSection> {
                   .toList();
 
         return CupertinoListSection.insetGrouped(
-          header: const Text('Bookings'),
+          margin: KithubUi.sectionMargin,
+          backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+          decoration: KithubUi.sectionDecoration(context),
+          header: Text('Bookings', style: KithubUi.titleStyle(context)),
           children: [
             CupertinoListTile(
               leading: const Icon(CupertinoIcons.clock),

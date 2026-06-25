@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../data/services/product_taxonomy_service.dart';
+import 'kithub_ui.dart';
 
 class ProductTaxonomyPicker extends StatefulWidget {
   const ProductTaxonomyPicker({
@@ -57,7 +58,10 @@ class _ProductTaxonomyPickerState extends State<ProductTaxonomyPicker> {
   @override
   Widget build(BuildContext context) {
     return CupertinoListSection.insetGrouped(
-      header: const Text('Product Category'),
+      margin: KithubUi.sectionMargin,
+      backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+      decoration: KithubUi.sectionDecoration(context),
+      header: Text('Product Category', style: KithubUi.titleStyle(context)),
       footer: const Text('Search and select the closest product category.'),
       children: [
         CupertinoListTile(

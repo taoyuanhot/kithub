@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import '../data/services/address_search_service.dart';
 import '../data/services/address_service.dart';
 import '../widgets/brand.dart';
+import '../widgets/kithub_ui.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 
@@ -155,7 +156,14 @@ class _AddressBookPageState extends State<AddressBookPage> {
               return ListView(
                 children: [
                   CupertinoFormSection.insetGrouped(
-                    header: const Text('New Address'),
+                    margin: KithubUi.sectionMargin,
+                    backgroundColor:
+                        CupertinoColors.secondarySystemGroupedBackground,
+                    decoration: KithubUi.sectionDecoration(context),
+                    header: Text(
+                      'New Address',
+                      style: KithubUi.titleStyle(context),
+                    ),
                     children: [
                       CupertinoTextFormFieldRow(
                         controller: _searchController,
@@ -240,7 +248,14 @@ class _AddressBookPageState extends State<AddressBookPage> {
                     Text(_message!, textAlign: TextAlign.center),
                   ],
                   CupertinoListSection.insetGrouped(
-                    header: const Text('Saved Addresses'),
+                    margin: KithubUi.sectionMargin,
+                    backgroundColor:
+                        CupertinoColors.secondarySystemGroupedBackground,
+                    decoration: KithubUi.sectionDecoration(context),
+                    header: Text(
+                      'Saved Addresses',
+                      style: KithubUi.titleStyle(context),
+                    ),
                     footer: const Text(
                       'Public coordinates are rounded to 3 decimals before being stored on items.',
                     ),

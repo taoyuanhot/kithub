@@ -1,7 +1,13 @@
+import 'dart:convert';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 
+import '../app/app_version.dart';
+import '../data/firestore_collections.dart';
 import '../data/services/report_issue_service.dart';
 import '../widgets/brand.dart';
+import '../widgets/kithub_ui.dart';
 import '../widgets/web_page_container.dart';
 
 class ReportIssuePage extends StatefulWidget {
@@ -67,16 +73,31 @@ class _ReportIssuePageState extends State<ReportIssuePage> {
           child: ListView(
             children: [
               CupertinoFormSection.insetGrouped(
-                header: Text(widget.pageName),
+                margin: KithubUi.sectionMargin,
+                backgroundColor:
+                    CupertinoColors.secondarySystemGroupedBackground,
+                decoration: KithubUi.sectionDecoration(context),
+                header: Text(
+                  widget.pageName,
+                  style: KithubUi.titleStyle(context),
+                ),
                 children: [
                   CupertinoTextFormFieldRow(
                     controller: _descriptionController,
                     prefix: const Text('Issue'),
                     placeholder: 'What went wrong?',
                     maxLines: 6,
+                    onChanged: (_) => setState(() {}),
                   ),
                 ],
               ),
+              _ReportPayloadPreview(
+                userId: widget.userId,
+                pageName: widget.pageName,
+                description: _descriptionController.text,
+                contextData: widget.contextData,
+              ),
+              const SizedBox(height: KithubUi.sectionGap),
               CupertinoButton.filled(
                 onPressed: _isSaving ? null : _submit,
                 child: _isSaving
@@ -94,5 +115,81 @@ class _ReportIssuePageState extends State<ReportIssuePage> {
         ),
       ),
     );
+  }
+}
+
+class _ReportPayloadPreview extends StatelessWidget {
+  const _ReportPayloadPreview({
+    required this.userId,
+    required this.pageName,
+    required this.description,
+    required this.contextData,
+  });
+
+  final String userId;
+  final String pageName;
+  final String description;
+  final Map<String, dynamic>? contextData;
+
+  @override
+  Widget build(BuildContext context) {
+    final firestore = FirebaseFirestore.instance;
+    return FutureBuilder<List<DocumentSnapshot<Map<String, dynamic>>>>(
+      future: Future.wait([
+        firestore.collection(FirestoreCollections.users).doc(userId).get(),
+        firestore
+            .collection(FirestoreCollections.userProfiles)
+            .doc(userId)
+            .get(),
+      ]),
+      builder: (context, snapshot) {
+        final userData = snapshot.data?.first.data() ?? const {};
+        final profileData = snapshot.data?.last.data() ?? const {};
+        final payload = {
+          'reporter_user_id': userId,
+          'page_name': pageName,
+          'app_version': AppVersion.toMap(),
+          'description': description.trim(),
+          'context_data': contextData ?? const {},
+          'user_data': userData,
+          'user_profile_data': profileData,
+          'status': 'open',
+        };
+
+        return CupertinoListSection.insetGrouped(
+          margin: KithubUi.sectionMargin,
+          backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+          decoration: KithubUi.sectionDecoration(context),
+          header: Text('Upload Preview', style: KithubUi.titleStyle(context)),
+          children: [
+            CupertinoListTile(
+              title: const Text('Reporter'),
+              subtitle: Text(userId),
+            ),
+            CupertinoListTile(
+              title: const Text('Page'),
+              subtitle: Text(pageName),
+            ),
+            const CupertinoListTile(
+              title: Text('App Version'),
+              subtitle: Text(AppVersion.label),
+            ),
+            CupertinoListTile(
+              title: const Text('Context'),
+              subtitle: Text(_prettyJson(contextData ?? const {})),
+            ),
+            CupertinoListTile(
+              title: const Text('Full payload'),
+              subtitle: Text(_prettyJson(payload)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  String _prettyJson(Object value) {
+    const encoder = JsonEncoder.withIndent('  ');
+    return encoder.convert(value);
   }
 }

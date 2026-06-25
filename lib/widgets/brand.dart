@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 
 class KithubLogo extends StatelessWidget {
   const KithubLogo({
@@ -13,11 +14,44 @@ class KithubLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final asset = switch (variant) {
-      KithubLogoVariant.full => 'assets/logo/kithub_ico_full.png',
-      KithubLogoVariant.word => 'assets/logo/kithub_cap.png',
-      KithubLogoVariant.icon => 'assets/logo/kithub_ico.png',
+      KithubLogoVariant.full => 'assets/logo/web/kithub_ico_full.png',
+      KithubLogoVariant.word => 'assets/logo/web/kithub_cap.png',
+      KithubLogoVariant.icon => 'assets/logo/web/kithub_ico.png',
     };
+    if (kIsWeb) {
+      return Image.network(
+        '/assets/$asset',
+        height: height,
+        fit: BoxFit.contain,
+        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+        errorBuilder: (_, _, _) =>
+            _LogoFallback(variant: variant, height: height),
+      );
+    }
     return Image.asset(asset, height: height, fit: BoxFit.contain);
+  }
+}
+
+class _LogoFallback extends StatelessWidget {
+  const _LogoFallback({required this.variant, required this.height});
+
+  final KithubLogoVariant variant;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    if (variant == KithubLogoVariant.icon) {
+      return Icon(CupertinoIcons.cube_box_fill, size: height);
+    }
+    return Text(
+      'KitHub',
+      style: TextStyle(
+        inherit: true,
+        fontSize: height,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 0,
+      ),
+    );
   }
 }
 

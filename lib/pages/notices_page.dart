@@ -5,6 +5,7 @@ import '../data/services/item_service.dart';
 import '../data/services/notice_service.dart';
 import '../data/services/user_service.dart';
 import '../widgets/brand.dart';
+import '../widgets/kithub_ui.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 import 'booking_detail_page.dart';
@@ -91,7 +92,11 @@ class _NoticesPageState extends State<NoticesPage> {
               return ListView(
                 children: [
                   CupertinoListSection.insetGrouped(
-                    header: const Text('Manage'),
+                    margin: KithubUi.sectionMargin,
+                    backgroundColor:
+                        CupertinoColors.secondarySystemGroupedBackground,
+                    decoration: KithubUi.sectionDecoration(context),
+                    header: Text('Manage', style: KithubUi.titleStyle(context)),
                     children: [
                       CupertinoListTile(
                         leading: const Icon(CupertinoIcons.check_mark_circled),
@@ -132,7 +137,14 @@ class _NoticesPageState extends State<NoticesPage> {
                     ],
                   ),
                   CupertinoListSection.insetGrouped(
-                    header: const Text('Notices'),
+                    margin: KithubUi.sectionMargin,
+                    backgroundColor:
+                        CupertinoColors.secondarySystemGroupedBackground,
+                    decoration: KithubUi.sectionDecoration(context),
+                    header: Text(
+                      'Notices',
+                      style: KithubUi.titleStyle(context),
+                    ),
                     children: [
                       if (snapshot.hasError)
                         CupertinoListTile(

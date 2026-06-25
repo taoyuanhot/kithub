@@ -6,6 +6,7 @@ import '../data/services/item_service.dart';
 import '../widgets/booking_availability.dart';
 import '../widgets/brand.dart';
 import '../widgets/date_range_calendar.dart';
+import '../widgets/kithub_ui.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 import 'booking_detail_page.dart';
@@ -110,7 +111,11 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
               child: ListView(
                 children: [
                   CupertinoListSection.insetGrouped(
-                    header: const Text('Item'),
+                    margin: KithubUi.sectionMargin,
+                    backgroundColor:
+                        CupertinoColors.secondarySystemGroupedBackground,
+                    decoration: KithubUi.sectionDecoration(context),
+                    header: Text('Item', style: KithubUi.titleStyle(context)),
                     children: [
                       CupertinoListTile(
                         title: Text(
@@ -239,7 +244,13 @@ class _BorrowingTimeSection extends StatelessWidget {
                 const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
 
             return CupertinoFormSection.insetGrouped(
-              header: const Text('Borrowing Time'),
+              margin: KithubUi.sectionMargin,
+              backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+              decoration: KithubUi.sectionDecoration(context),
+              header: Text(
+                'Borrowing Time',
+                style: KithubUi.titleStyle(context),
+              ),
               children: [
                 CupertinoListTile(
                   title: Padding(

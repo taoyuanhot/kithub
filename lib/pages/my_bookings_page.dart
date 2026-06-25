@@ -6,6 +6,7 @@ import '../data/services/item_service.dart';
 import '../data/services/user_service.dart';
 import '../widgets/brand.dart';
 import '../widgets/item_cover_thumbnail.dart';
+import '../widgets/kithub_ui.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 import 'booking_detail_page.dart';
@@ -107,7 +108,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
                       return Center(child: Text('No $_mode bookings yet.'));
                     }
                     return ListView.separated(
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.only(bottom: 20),
                       itemCount: filtered.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
@@ -184,7 +185,7 @@ class _BookingRow extends StatelessWidget {
             decoration: BoxDecoration(
               color: CupertinoColors.secondarySystemGroupedBackground
                   .resolveFrom(context),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(KithubUi.radius),
             ),
             child: Row(
               children: [

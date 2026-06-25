@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../app/app_version.dart';
 import '../firestore_collections.dart';
 
 class ReportIssueService {
@@ -33,6 +34,7 @@ class ReportIssueService {
       'id': ref.id,
       'reporter_user_id': userId,
       'page_name': pageName,
+      'app_version': AppVersion.toMap(),
       'description': text,
       'context_data': contextData ?? const {},
       'user_data': user.data() ?? const {},

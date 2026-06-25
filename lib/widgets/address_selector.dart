@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 
 import '../data/services/address_service.dart';
+import 'kithub_ui.dart';
 
 class AddressSelector extends StatelessWidget {
   const AddressSelector({
@@ -37,7 +38,10 @@ class AddressSelector extends StatelessWidget {
           });
 
         return CupertinoListSection.insetGrouped(
-          header: const Text('Saved Address'),
+          margin: KithubUi.sectionMargin,
+          backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+          decoration: KithubUi.sectionDecoration(context),
+          header: Text('Saved Address', style: KithubUi.titleStyle(context)),
           footer: const Text(
             'Manage saved addresses in Profile. The selected address is copied into this item.',
           ),

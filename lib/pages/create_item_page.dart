@@ -8,6 +8,7 @@ import '../data/services/item_service.dart';
 import '../widgets/address_selector.dart';
 import '../widgets/brand.dart';
 import '../widgets/group_selector.dart';
+import '../widgets/kithub_ui.dart';
 import '../widgets/product_taxonomy_picker.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
@@ -253,7 +254,9 @@ class _CreateItemPageState extends State<CreateItemPage> {
                         leading: _selectedImages.isEmpty
                             ? const Icon(CupertinoIcons.photo)
                             : ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(
+                                  KithubUi.radius,
+                                ),
                                 child: Image.network(
                                   _selectedImages.first.previewUrl,
                                   width: 96,
@@ -281,7 +284,9 @@ class _CreateItemPageState extends State<CreateItemPage> {
                       )
                         CupertinoListTile(
                           leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(
+                              KithubUi.radius,
+                            ),
                             child: Image.network(
                               _selectedImages[index].previewUrl,
                               width: 72,
