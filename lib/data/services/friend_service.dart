@@ -33,20 +33,28 @@ class FriendService {
     final sorted = [currentUserId, friendUserId]..sort();
     final friendshipId = '${sorted[0]}_${sorted[1]}';
     final now = FieldValue.serverTimestamp();
-
-    await _firestore
+    final friendshipRef = _firestore
         .collection(FirestoreCollections.friendships)
-        .doc(friendshipId)
-        .set({
-          'id': friendshipId,
-          'user_ids': sorted,
-          'requester_user_id': currentUserId,
-          'addressee_user_id': friendUserId,
-          'status': 'pending',
-          'created_at': now,
-          'updated_at': now,
-          'deleted_at': null,
-        }, SetOptions(merge: true));
+        .doc(friendshipId);
+    final existing = await friendshipRef.get();
+    final existingStatus = existing.data()?['status'] as String?;
+    if (existingStatus == 'active') {
+      throw StateError('This user is already in your friend list.');
+    }
+    if (existingStatus == 'pending') {
+      throw StateError('A friend request is already pending.');
+    }
+
+    await friendshipRef.set({
+      'id': friendshipId,
+      'user_ids': sorted,
+      'requester_user_id': currentUserId,
+      'addressee_user_id': friendUserId,
+      'status': 'pending',
+      'created_at': now,
+      'updated_at': now,
+      'deleted_at': null,
+    }, SetOptions(merge: true));
 
     await NoticeService(firestore: _firestore).createNotice(
       recipientUserId: friendUserId,
@@ -104,13 +112,19 @@ class FriendService {
     await ItemService(
       firestore: _firestore,
     ).refreshVisibilityForOwner(requesterUserId);
+    final accepter = await _firestore
+        .collection(FirestoreCollections.userProfiles)
+        .doc(currentUserId)
+        .get();
+    final accepterName =
+        accepter.data()?['display_name'] as String? ?? 'Your friend';
     await NoticeService(firestore: _firestore).createNotice(
       recipientUserId: requesterUserId,
       actorUserId: currentUserId,
       type: 'friend_accepted',
       title: 'Friend request accepted',
-      body: 'Your friend request was accepted.',
-      data: {'friendship_id': friendshipId},
+      body: '$accepterName accepted your friend request.',
+      data: {'friendship_id': friendshipId, 'friend_user_id': currentUserId},
     );
   }
 

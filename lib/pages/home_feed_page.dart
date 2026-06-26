@@ -1,11 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 
+import '../data/services/friend_service.dart';
 import '../data/services/item_service.dart';
 import '../data/services/user_service.dart';
 import '../widgets/brand.dart';
 import '../widgets/item_thumbnail.dart';
 import '../widgets/kithub_ui.dart';
+import '../widgets/profile_avatar.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 import 'item_detail_page.dart';
@@ -22,6 +24,8 @@ class HomeFeedPage extends StatefulWidget {
 class _HomeFeedPageState extends State<HomeFeedPage> {
   final _searchController = TextEditingController();
   String _sortMode = 'updated';
+  String _browseMode = 'items';
+  String? _selectedFriendId;
 
   @override
   void dispose() {
@@ -33,6 +37,7 @@ class _HomeFeedPageState extends State<HomeFeedPage> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         leading: const KithubNavBrand(),
         middle: const KithubNavTitle('Market'),
         trailing: ReportIssueButton(userId: widget.userId, pageName: 'Market'),
@@ -65,8 +70,18 @@ class _HomeFeedPageState extends State<HomeFeedPage> {
                     data['brand'],
                     data['model'],
                   ].whereType<String>().join(' ').toLowerCase();
-                  final queryOk = query.isEmpty || haystack.contains(query);
-                  return queryOk && data['owner_user_id'] != widget.userId;
+                  final queryOk =
+                      _browseMode == 'friends' && _selectedFriendId == null
+                      ? true
+                      : query.isEmpty || haystack.contains(query);
+                  final ownerId = data['owner_user_id'] as String?;
+                  final friendOk =
+                      _browseMode != 'friends' ||
+                      (_selectedFriendId != null &&
+                          ownerId == _selectedFriendId);
+                  return queryOk &&
+                      friendOk &&
+                      data['owner_user_id'] != widget.userId;
                 }).toList()..sort((a, b) {
                   if (_sortMode == 'title') {
                     return (a.data()['title'] as String? ?? '').compareTo(
@@ -88,45 +103,82 @@ class _HomeFeedPageState extends State<HomeFeedPage> {
                   return 0;
                 });
             return WebPageContainer(
-              child: ListView.separated(
+              child: ListView(
                 padding: const EdgeInsets.only(bottom: 20),
-                itemCount: items.isEmpty ? 2 : items.length + 1,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (context, index) {
-                  if (index == 0) {
-                    return _FeedControls(
-                      searchController: _searchController,
-                      sortMode: _sortMode,
-                      onChanged: () => setState(() {}),
-                      onSortChanged: (value) {
-                        setState(() => _sortMode = value);
+                children: [
+                  _FeedControls(
+                    searchController: _searchController,
+                    sortMode: _sortMode,
+                    browseMode: _browseMode,
+                    selectedFriendId: _selectedFriendId,
+                    onChanged: () => setState(() {}),
+                    onBrowseModeChanged: (value) {
+                      setState(() {
+                        _browseMode = value;
+                        _selectedFriendId = null;
+                        _searchController.clear();
+                      });
+                    },
+                    onSortChanged: (value) {
+                      setState(() => _sortMode = value);
+                    },
+                  ),
+                  if (_browseMode == 'friends' &&
+                      _selectedFriendId == null) ...[
+                    const SizedBox(height: 10),
+                    _FriendListBrowser(
+                      userId: widget.userId,
+                      query: query,
+                      onSelected: (friendId) {
+                        setState(() {
+                          _selectedFriendId = friendId;
+                          _searchController.clear();
+                        });
                       },
-                    );
-                  }
-                  if (items.isEmpty) {
-                    return _InlineStateMessage(
+                    ),
+                  ] else if (_browseMode == 'friends' &&
+                      _selectedFriendId != null) ...[
+                    const SizedBox(height: 10),
+                    _SelectedFriendHeader(
+                      friendId: _selectedFriendId!,
+                      onBack: () {
+                        setState(() {
+                          _selectedFriendId = null;
+                          _searchController.clear();
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                  ] else
+                    const SizedBox(height: 12),
+                  if (_browseMode == 'friends' && _selectedFriendId == null)
+                    const SizedBox.shrink()
+                  else if (items.isEmpty)
+                    _InlineStateMessage(
                       icon: CupertinoIcons.cube_box,
                       title: query.isEmpty ? 'No gear yet' : 'No matching gear',
                       message: query.isEmpty
                           ? 'Items shared by friends or public groups will appear here.'
                           : 'Change search to see more gear.',
-                    );
-                  }
-                  final item = items[index - 1];
-                  return _ItemRow(
-                    data: item.data(),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        CupertinoPageRoute<void>(
-                          builder: (_) => ItemDetailPage(
-                            itemId: item.id,
-                            userId: widget.userId,
-                          ),
-                        ),
-                      );
-                    },
-                  );
-                },
+                    )
+                  else
+                    for (final item in items) ...[
+                      _ItemRow(
+                        data: item.data(),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            CupertinoPageRoute<void>(
+                              builder: (_) => ItemDetailPage(
+                                itemId: item.id,
+                                userId: widget.userId,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                ],
               ),
             );
           },
@@ -249,13 +301,19 @@ class _FeedControls extends StatelessWidget {
   const _FeedControls({
     required this.searchController,
     required this.sortMode,
+    required this.browseMode,
+    required this.selectedFriendId,
     required this.onChanged,
+    required this.onBrowseModeChanged,
     required this.onSortChanged,
   });
 
   final TextEditingController searchController;
   final String sortMode;
+  final String browseMode;
+  final String? selectedFriendId;
   final VoidCallback onChanged;
+  final ValueChanged<String> onBrowseModeChanged;
   final ValueChanged<String> onSortChanged;
 
   @override
@@ -264,24 +322,181 @@ class _FeedControls extends StatelessWidget {
       children: [
         CupertinoSearchTextField(
           controller: searchController,
-          placeholder: 'Search gear',
+          placeholder: browseMode == 'friends' && selectedFriendId == null
+              ? 'Search friends'
+              : 'Search gear',
           onChanged: (_) => onChanged(),
         ),
         const SizedBox(height: 10),
         CupertinoSlidingSegmentedControl<String>(
-          groupValue: sortMode,
+          groupValue: browseMode,
           children: const {
-            'updated': Text('Recent'),
-            'title': Text('Title'),
-            'distance': Text('Distance'),
+            'items': Text('All Gear'),
+            'friends': Text('By Friend'),
           },
           onValueChanged: (value) {
             if (value != null) {
-              onSortChanged(value);
+              onBrowseModeChanged(value);
             }
           },
         ),
+        if (browseMode != 'friends' || selectedFriendId != null) ...[
+          const SizedBox(height: 10),
+          CupertinoSlidingSegmentedControl<String>(
+            groupValue: sortMode,
+            children: const {
+              'updated': Text('Recent'),
+              'title': Text('Title'),
+              'distance': Text('Distance'),
+            },
+            onValueChanged: (value) {
+              if (value != null) {
+                onSortChanged(value);
+              }
+            },
+          ),
+        ],
       ],
+    );
+  }
+}
+
+class _FriendListBrowser extends StatelessWidget {
+  const _FriendListBrowser({
+    required this.userId,
+    required this.query,
+    required this.onSelected,
+  });
+
+  final String userId;
+  final String query;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FriendService().watchFriendships(userId),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Text(
+            'Could not load friends: ${snapshot.error}',
+            style: KithubUi.detailStyle(context),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const CupertinoActivityIndicator();
+        }
+
+        final friendIds = snapshot.data!.docs
+            .where((doc) => doc.data()['status'] == 'active')
+            .map((doc) {
+              final ids = (doc.data()['user_ids'] as List<dynamic>? ?? const [])
+                  .whereType<String>()
+                  .toList();
+              return ids.firstWhere((id) => id != userId, orElse: () => '');
+            })
+            .where((id) => id.isNotEmpty)
+            .toList();
+
+        if (friendIds.isEmpty) {
+          return Text('No friends yet', style: KithubUi.detailStyle(context));
+        }
+
+        return CupertinoListSection.insetGrouped(
+          margin: KithubUi.sectionMargin,
+          backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+          decoration: KithubUi.sectionDecoration(context),
+          header: const Text('Friends'),
+          children: [
+            for (final friendId in friendIds)
+              _FriendListRow(
+                friendId: friendId,
+                query: query,
+                onPressed: () => onSelected(friendId),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _FriendListRow extends StatelessWidget {
+  const _FriendListRow({
+    required this.friendId,
+    required this.query,
+    required this.onPressed,
+  });
+
+  final String friendId;
+  final String query;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: UserService().watchUserProfile(friendId),
+      builder: (context, snapshot) {
+        final profile = snapshot.data?.data();
+        final name = profile?['display_name'] as String? ?? friendId;
+        final email = profile?['email'] as String? ?? friendId;
+        final haystack = '$name $email'.toLowerCase();
+        if (query.isNotEmpty && !haystack.contains(query)) {
+          return const SizedBox.shrink();
+        }
+        return CupertinoListTile(
+          leading: ProfileAvatar(imageUrl: profile?['avatar_url'] as String?),
+          title: Text(name),
+          subtitle: Text(email),
+          trailing: const Icon(CupertinoIcons.chevron_forward),
+          onTap: onPressed,
+        );
+      },
+    );
+  }
+}
+
+class _SelectedFriendHeader extends StatelessWidget {
+  const _SelectedFriendHeader({required this.friendId, required this.onBack});
+
+  final String friendId;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: UserService().watchUserProfile(friendId),
+      builder: (context, snapshot) {
+        final profile = snapshot.data?.data();
+        final name = profile?['display_name'] as String? ?? friendId;
+        final email = profile?['email'] as String? ?? friendId;
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: KithubUi.sectionDecoration(context),
+          child: Row(
+            children: [
+              CupertinoButton(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(36, 36),
+                onPressed: onBack,
+                child: const Icon(CupertinoIcons.chevron_left),
+              ),
+              const SizedBox(width: 8),
+              ProfileAvatar(imageUrl: profile?['avatar_url'] as String?),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: KithubUi.titleStyle(context)),
+                    Text(email, style: KithubUi.detailStyle(context)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

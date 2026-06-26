@@ -5,6 +5,7 @@ import '../data/services/image_upload_service.dart';
 import '../data/services/user_service.dart';
 import '../widgets/brand.dart';
 import '../widgets/kithub_ui.dart';
+import '../widgets/kithub_text_area.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 
@@ -97,6 +98,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         middle: const KithubNavTitle('Edit Profile'),
         trailing: ReportIssueButton(
           userId: widget.userId,
@@ -128,8 +130,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 children: [
                   CupertinoListSection.insetGrouped(
                     margin: KithubUi.sectionMargin,
-                    backgroundColor:
-                        CupertinoColors.secondarySystemGroupedBackground,
+                    backgroundColor: CupertinoColors.transparent,
                     decoration: KithubUi.sectionDecoration(context),
                     header: Text(
                       'Current Account',
@@ -165,22 +166,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   ),
                   CupertinoFormSection.insetGrouped(
                     margin: KithubUi.sectionMargin,
-                    backgroundColor:
-                        CupertinoColors.secondarySystemGroupedBackground,
+                    backgroundColor: CupertinoColors.transparent,
                     decoration: KithubUi.sectionDecoration(context),
                     header: Text(
                       'Profile',
                       style: KithubUi.titleStyle(context),
                     ),
                     children: [
-                      CupertinoTextFormFieldRow(
+                      KithubTextFieldRow(
                         controller: _displayNameController,
-                        prefix: const Text('Name'),
+                        label: 'Name',
                         placeholder: 'Display name',
                       ),
-                      CupertinoTextFormFieldRow(
+                      KithubTextAreaRow(
                         controller: _bioController,
-                        prefix: const Text('Bio'),
+                        label: 'Bio',
                         placeholder: 'Introduce yourself',
                         maxLines: 4,
                       ),

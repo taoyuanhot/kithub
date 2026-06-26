@@ -9,6 +9,7 @@ import '../widgets/kithub_ui.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 import 'booking_detail_page.dart';
+import 'friends_page.dart';
 import 'item_detail_page.dart';
 
 class NoticesPage extends StatefulWidget {
@@ -47,6 +48,16 @@ class _NoticesPageState extends State<NoticesPage> {
         : const <String, dynamic>{};
     final bookingId = data['booking_id'] as String?;
     final itemId = data['item_id'] as String?;
+    final type = notice.data()['type'] as String?;
+
+    if (type == 'friend_request' || type == 'friend_accepted') {
+      await Navigator.of(context).push(
+        CupertinoPageRoute<void>(
+          builder: (_) => FriendsPage(userId: widget.userId),
+        ),
+      );
+      return;
+    }
 
     if (bookingId != null && bookingId.isNotEmpty) {
       await Navigator.of(context).push(
@@ -70,6 +81,7 @@ class _NoticesPageState extends State<NoticesPage> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         leading: const KithubNavBrand(),
         middle: const KithubNavTitle('Notices'),
         trailing: ReportIssueButton(userId: widget.userId, pageName: 'Notices'),

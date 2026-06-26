@@ -6,7 +6,11 @@ import '../data/services/group_service.dart';
 import '../data/services/item_service.dart';
 import '../widgets/address_selector.dart';
 import '../widgets/brand.dart';
+import '../widgets/booking_availability.dart';
+import '../widgets/date_range_calendar.dart';
 import '../widgets/group_selector.dart';
+import '../widgets/kithub_ui.dart';
+import '../widgets/kithub_text_area.dart';
 import '../widgets/product_taxonomy_picker.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
@@ -124,6 +128,7 @@ class _EditItemPageState extends State<EditItemPage> {
     _loadVisibility();
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         middle: const KithubNavTitle('Edit Item'),
         trailing: ReportIssueButton(
           userId: widget.userId,
@@ -171,28 +176,32 @@ class _EditItemPageState extends State<EditItemPage> {
                   child: ListView(
                     children: [
                       CupertinoFormSection.insetGrouped(
+                        margin: KithubUi.sectionMargin,
+                        backgroundColor: CupertinoColors.transparent,
+                        decoration: KithubUi.sectionDecoration(context),
                         header: const Text('Item'),
                         children: [
-                          CupertinoTextFormFieldRow(
+                          KithubTextFieldRow(
                             controller: _titleController,
-                            prefix: const Text('Title'),
+                            label: 'Title',
                           ),
-                          CupertinoTextFormFieldRow(
+                          KithubTextAreaRow(
                             controller: _descriptionController,
-                            prefix: const Text('Notes'),
+                            label: 'Notes',
+                            placeholder: 'Optional notes',
                             maxLines: 3,
                           ),
-                          CupertinoTextFormFieldRow(
+                          KithubTextFieldRow(
                             controller: _brandController,
-                            prefix: const Text('Brand'),
+                            label: 'Brand',
                           ),
-                          CupertinoTextFormFieldRow(
+                          KithubTextFieldRow(
                             controller: _modelController,
-                            prefix: const Text('Model'),
+                            label: 'Model',
                           ),
-                          CupertinoTextFormFieldRow(
+                          KithubTextFieldRow(
                             controller: _sizeController,
-                            prefix: const Text('Size'),
+                            label: 'Size',
                           ),
                           CupertinoFormRow(
                             prefix: const Text('Condition'),
@@ -329,16 +338,19 @@ class _UnavailableEditor extends StatefulWidget {
 }
 
 class _UnavailableEditorState extends State<_UnavailableEditor> {
-  DateTime _startTime = DateTime.now().add(const Duration(days: 1));
-  int _durationDays = 1;
-  bool _usesCustomEndTime = false;
-  late DateTime _customEndTime = _startTime.add(const Duration(days: 1));
+  late DateTime _startDate = dateOnly(
+    DateTime.now().add(const Duration(days: 1)),
+  );
+  DateTime? _endDate;
+  late DateTime _visibleMonth = DateTime(_startDate.year, _startDate.month);
+  late DateTime _rightVisibleMonth = DateTime(
+    _startDate.year,
+    _startDate.month + 1,
+  );
   bool _isSaving = false;
   String? _message;
 
-  Duration get _duration => Duration(days: _durationDays);
-  DateTime get _endTime =>
-      _usesCustomEndTime ? _customEndTime : _startTime.add(_duration);
+  DateTime get _endTime => endExclusiveForDate(_endDate ?? _startDate);
 
   Future<void> _addBlock() async {
     setState(() {
@@ -349,7 +361,7 @@ class _UnavailableEditorState extends State<_UnavailableEditor> {
       await widget.itemService.createUnavailableBlock(
         itemId: widget.itemId,
         ownerUserId: widget.ownerUserId,
-        startTime: _startTime,
+        startTime: _startDate,
         endTime: _endTime,
         reason: 'Owner unavailable',
       );
@@ -363,100 +375,112 @@ class _UnavailableEditorState extends State<_UnavailableEditor> {
     }
   }
 
+  void _selectDate(DateTime date) {
+    final picked = dateOnly(date);
+    setState(() {
+      if (_endDate != null || picked.isBefore(_startDate)) {
+        _startDate = picked;
+        _endDate = null;
+      } else if (picked.isAtSameMomentAs(_startDate)) {
+        _startDate = picked;
+        _endDate = null;
+      } else {
+        _endDate = picked;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: widget.itemService.watchItemUnavailableBlocks(widget.itemId),
       builder: (context, snapshot) {
-        final blocks = [...(snapshot.data?.docs ?? const [])]
-          ..sort((a, b) {
-            final aTime = a.data()['start_time'];
-            final bTime = b.data()['start_time'];
-            if (aTime is Timestamp && bTime is Timestamp) {
-              return aTime.compareTo(bTime);
-            }
-            return 0;
-          });
+        final blocks =
+            <QueryDocumentSnapshot<Map<String, dynamic>>>[
+              ...(snapshot.data?.docs ??
+                  const <QueryDocumentSnapshot<Map<String, dynamic>>>[]),
+            ]..sort((a, b) {
+              final aTime = a.data()['start_time'];
+              final bTime = b.data()['start_time'];
+              if (aTime is Timestamp && bTime is Timestamp) {
+                return aTime.compareTo(bTime);
+              }
+              return 0;
+            });
 
         return CupertinoListSection.insetGrouped(
-          header: const Text('Unavailable Blocks'),
+          margin: KithubUi.sectionMargin,
+          backgroundColor: CupertinoColors.transparent,
+          decoration: KithubUi.sectionDecoration(context),
+          header: Text(
+            'Unavailable Blocks',
+            style: KithubUi.titleStyle(context),
+          ),
           footer: const Text(
             'These ranges prevent borrowers from requesting this item.',
           ),
           children: [
-            CupertinoFormRow(
-              prefix: const Text('Start'),
-              child: SizedBox(
-                height: 120,
-                child: CupertinoDatePicker(
-                  key: const ValueKey('unavailable-start-picker'),
-                  initialDateTime: _startTime,
-                  minimumDate: DateTime.now(),
-                  mode: CupertinoDatePickerMode.dateAndTime,
-                  onDateTimeChanged: (value) {
-                    setState(() {
-                      _startTime = value;
-                      if (!_customEndTime.isAfter(_startTime)) {
-                        _customEndTime = _startTime.add(_duration);
-                      }
-                    });
+            CupertinoListTile(
+              title: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: widget.itemService.watchItemBookings(widget.itemId),
+                  builder: (context, bookingSnapshot) {
+                    final bookings =
+                        bookingSnapshot.data?.docs ??
+                        const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+                    return DateRangeCalendar(
+                      month: _visibleMonth,
+                      rightMonth: _rightVisibleMonth,
+                      startDate: _startDate,
+                      endDate: _endDate,
+                      onPreviousMonth: () => setState(
+                        () => _visibleMonth = DateTime(
+                          _visibleMonth.year,
+                          _visibleMonth.month - 1,
+                        ),
+                      ),
+                      onNextMonth: () => setState(
+                        () => _visibleMonth = DateTime(
+                          _visibleMonth.year,
+                          _visibleMonth.month + 1,
+                        ),
+                      ),
+                      onPreviousRightMonth: () => setState(
+                        () => _rightVisibleMonth = DateTime(
+                          _rightVisibleMonth.year,
+                          _rightVisibleMonth.month - 1,
+                        ),
+                      ),
+                      onNextRightMonth: () => setState(
+                        () => _rightVisibleMonth = DateTime(
+                          _rightVisibleMonth.year,
+                          _rightVisibleMonth.month + 1,
+                        ),
+                      ),
+                      onSelectDate: _selectDate,
+                      statusForDate: (date) => bookingAvailabilityStatusForDate(
+                        date: date,
+                        bookings: bookings,
+                        blocks: blocks,
+                      ),
+                    );
                   },
                 ),
               ),
             ),
-            CupertinoFormRow(
-              prefix: const Text('Duration'),
-              child: CupertinoSlidingSegmentedControl<int>(
-                groupValue: _usesCustomEndTime ? 0 : _durationDays,
-                children: const {
-                  1: Text('1 day'),
-                  2: Text('2 days'),
-                  7: Text('1 week'),
-                  0: Text('Custom'),
-                },
-                onValueChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      if (value == 0) {
-                        _usesCustomEndTime = true;
-                        if (!_customEndTime.isAfter(_startTime)) {
-                          _customEndTime = _startTime.add(_duration);
-                        }
-                      } else {
-                        _usesCustomEndTime = false;
-                        _durationDays = value;
-                        _customEndTime = _startTime.add(Duration(days: value));
-                      }
-                    });
-                  }
-                },
-              ),
-            ),
-            if (_usesCustomEndTime)
-              CupertinoFormRow(
-                prefix: const Text('End'),
-                child: SizedBox(
-                  height: 120,
-                  child: CupertinoDatePicker(
-                    key: ValueKey('unavailable-end-picker-$_startTime'),
-                    initialDateTime: _customEndTime,
-                    minimumDate: _startTime.add(const Duration(minutes: 30)),
-                    mode: CupertinoDatePickerMode.dateAndTime,
-                    onDateTimeChanged: (value) {
-                      setState(() => _customEndTime = value);
-                    },
-                  ),
-                ),
-              ),
+            DateRangeSelectionTile(startDate: _startDate, endDate: _endDate),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: CupertinoButton.filled(
                 onPressed: _isSaving ? null : _addBlock,
                 child: _isSaving
                     ? const CupertinoActivityIndicator(
                         color: CupertinoColors.white,
                       )
-                    : Text('Add block until ${_formatDateTime(_endTime)}'),
+                    : Text(
+                        'Add unavailable block through ${formatDateOnly(_endDate ?? _startDate)}',
+                      ),
               ),
             ),
             if (_message != null)
@@ -494,12 +518,6 @@ class _UnavailableEditorState extends State<_UnavailableEditor> {
     );
   }
 }
-
-String _formatDateTime(DateTime value) {
-  return '${value.year}-${_two(value.month)}-${_two(value.day)} ${_two(value.hour)}:${_two(value.minute)}';
-}
-
-String _two(int value) => value.toString().padLeft(2, '0');
 
 String _formatRange(Map<String, dynamic> data) {
   final start = data['start_time'];

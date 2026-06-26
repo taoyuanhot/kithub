@@ -5,6 +5,7 @@ import '../data/services/address_search_service.dart';
 import '../data/services/address_service.dart';
 import '../widgets/brand.dart';
 import '../widgets/kithub_ui.dart';
+import '../widgets/kithub_text_area.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 
@@ -130,6 +131,7 @@ class _AddressBookPageState extends State<AddressBookPage> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         middle: const KithubNavTitle('Addresses'),
         trailing: ReportIssueButton(
           userId: widget.userId,
@@ -165,9 +167,9 @@ class _AddressBookPageState extends State<AddressBookPage> {
                       style: KithubUi.titleStyle(context),
                     ),
                     children: [
-                      CupertinoTextFormFieldRow(
+                      KithubTextFieldRow(
                         controller: _searchController,
-                        prefix: const Text('Search'),
+                        label: 'Search',
                         placeholder: _searchService.isConfigured
                             ? 'Search address'
                             : 'Run with MAPBOX_ACCESS_TOKEN',
@@ -191,27 +193,27 @@ class _AddressBookPageState extends State<AddressBookPage> {
                           subtitle: Text(suggestion.displayAddress),
                           onTap: () => _selectSuggestion(suggestion),
                         ),
-                      CupertinoTextFormFieldRow(
+                      KithubTextFieldRow(
                         controller: _labelController,
-                        prefix: const Text('Label'),
+                        label: 'Label',
                         placeholder: 'Home, Studio, Office',
                       ),
-                      CupertinoTextFormFieldRow(
+                      KithubTextFieldRow(
                         controller: _addressController,
-                        prefix: const Text('Address'),
+                        label: 'Address',
                         placeholder: 'Full address or pickup area',
                       ),
-                      CupertinoTextFormFieldRow(
+                      KithubTextFieldRow(
                         controller: _latitudeController,
-                        prefix: const Text('Lat'),
+                        label: 'Lat',
                         keyboardType: const TextInputType.numberWithOptions(
                           signed: true,
                           decimal: true,
                         ),
                       ),
-                      CupertinoTextFormFieldRow(
+                      KithubTextFieldRow(
                         controller: _longitudeController,
-                        prefix: const Text('Lng'),
+                        label: 'Lng',
                         keyboardType: const TextInputType.numberWithOptions(
                           signed: true,
                           decimal: true,

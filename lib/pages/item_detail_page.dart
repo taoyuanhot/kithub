@@ -1,10 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 
+import '../data/services/booking_service.dart';
 import '../data/services/image_upload_service.dart';
 import '../data/services/item_service.dart';
 import '../data/services/user_service.dart';
 import '../widgets/brand.dart';
+import '../widgets/date_range_calendar.dart';
 import '../widgets/item_cover_thumbnail.dart';
 import '../widgets/item_thumbnail.dart';
 import '../widgets/kithub_ui.dart';
@@ -31,18 +33,11 @@ class ItemDetailPage extends StatelessWidget {
     );
   }
 
-  void _openBooking(BuildContext context, Map<String, dynamic> item) {
-    Navigator.of(context).push(
-      CupertinoPageRoute<void>(
-        builder: (_) => BookingRequestPage(itemId: itemId, userId: userId),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         middle: const KithubNavTitle('Item'),
         trailing: ReportIssueButton(
           userId: userId,
@@ -182,28 +177,173 @@ class ItemDetailPage extends StatelessWidget {
                         ),
                       ],
                     )
-                  else
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: CupertinoButton.filled(
-                        onPressed: status == 'active'
-                            ? () => _openBooking(context, data)
-                            : null,
-                        child: const Text('Request to Borrow'),
-                      ),
+                  else if (status == 'active')
+                    _InlineBorrowRequest(
+                      itemId: itemId,
+                      userId: userId,
+                      ownerUserId: data['owner_user_id'] as String? ?? '',
                     ),
                   _UnavailableSection(
                     itemId: itemId,
                     ownerUserId: data['owner_user_id'] as String? ?? userId,
                     isOwner: isOwner,
                   ),
-                  _BookingSection(itemId: itemId, userId: userId),
+                  if (isOwner) _BookingSection(itemId: itemId, userId: userId),
                 ],
               ),
             );
           },
         ),
       ),
+    );
+  }
+}
+
+class _InlineBorrowRequest extends StatefulWidget {
+  const _InlineBorrowRequest({
+    required this.itemId,
+    required this.userId,
+    required this.ownerUserId,
+  });
+
+  final String itemId;
+  final String userId;
+  final String ownerUserId;
+
+  @override
+  State<_InlineBorrowRequest> createState() => _InlineBorrowRequestState();
+}
+
+class _InlineBorrowRequestState extends State<_InlineBorrowRequest> {
+  final _messageController = TextEditingController();
+  final _bookingService = BookingService();
+  late DateTime _startDate = dateOnly(
+    DateTime.now().add(const Duration(days: 1)),
+  );
+  late DateTime _visibleMonth = DateTime(_startDate.year, _startDate.month);
+  late DateTime _rightVisibleMonth = DateTime(
+    _startDate.year,
+    _startDate.month + 1,
+  );
+  DateTime? _endDate;
+  bool _isSaving = false;
+  String? _message;
+
+  DateTime get _endTime => endExclusiveForDate(_endDate ?? _startDate);
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    setState(() {
+      _isSaving = true;
+      _message = null;
+    });
+    try {
+      final bookingId = await _bookingService.requestBooking(
+        itemId: widget.itemId,
+        ownerUserId: widget.ownerUserId,
+        borrowerUserId: widget.userId,
+        startTime: _startDate,
+        endTime: _endTime,
+        requestMessage: _messageController.text.trim().isEmpty
+            ? null
+            : _messageController.text.trim(),
+      );
+      if (!mounted) {
+        return;
+      }
+      await Navigator.of(context).push(
+        CupertinoPageRoute<void>(
+          builder: (_) => BookingDetailPage(
+            bookingId: bookingId,
+            userId: widget.userId,
+            mode: 'borrowing',
+          ),
+        ),
+      );
+    } catch (error) {
+      setState(() => _message = '$error');
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
+  }
+
+  void _selectDate(DateTime date) {
+    final picked = dateOnly(date);
+    setState(() {
+      if (_endDate != null || picked.isBefore(_startDate)) {
+        _startDate = picked;
+        _endDate = null;
+      } else if (picked.isAtSameMomentAs(_startDate)) {
+        _startDate = picked;
+        _endDate = null;
+      } else {
+        _endDate = picked;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        BorrowingTimeSection(
+          itemId: widget.itemId,
+          messageController: _messageController,
+          visibleMonth: _visibleMonth,
+          rightVisibleMonth: _rightVisibleMonth,
+          startDate: _startDate,
+          endDate: _endDate,
+          onPreviousMonth: () => setState(
+            () => _visibleMonth = DateTime(
+              _visibleMonth.year,
+              _visibleMonth.month - 1,
+            ),
+          ),
+          onNextMonth: () => setState(
+            () => _visibleMonth = DateTime(
+              _visibleMonth.year,
+              _visibleMonth.month + 1,
+            ),
+          ),
+          onPreviousRightMonth: () => setState(
+            () => _rightVisibleMonth = DateTime(
+              _rightVisibleMonth.year,
+              _rightVisibleMonth.month - 1,
+            ),
+          ),
+          onNextRightMonth: () => setState(
+            () => _rightVisibleMonth = DateTime(
+              _rightVisibleMonth.year,
+              _rightVisibleMonth.month + 1,
+            ),
+          ),
+          onSelectDate: _selectDate,
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: CupertinoButton.filled(
+            onPressed: _isSaving ? null : _send,
+            child: _isSaving
+                ? const CupertinoActivityIndicator(color: CupertinoColors.white)
+                : const Text('Send Request'),
+          ),
+        ),
+        if (_message != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            _message!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: CupertinoColors.systemRed),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -333,20 +473,25 @@ class _ImageSectionState extends State<_ImageSection> {
   Future<void> _uploadImage() async {
     setState(() => _isSaving = true);
     try {
-      final uploaded = await _uploadService.pickAndUploadItemImage(
-        ownerUserId: widget.ownerUserId,
-        itemId: widget.itemId,
-      );
-      if (uploaded == null) {
+      final images = await _uploadService.pickLocalImages();
+      if (images.isEmpty) {
         return;
       }
-      await _itemService.addItemImage(
-        itemId: widget.itemId,
-        ownerUserId: widget.ownerUserId,
-        imageUrl: uploaded.url,
-        storagePath: uploaded.storagePath,
-        isCover: true,
-      );
+      for (var index = 0; index < images.length; index += 1) {
+        final uploaded = await _uploadService.uploadItemImage(
+          image: images[index],
+          ownerUserId: widget.ownerUserId,
+          itemId: widget.itemId,
+        );
+        await _itemService.addItemImage(
+          itemId: widget.itemId,
+          ownerUserId: widget.ownerUserId,
+          imageUrl: uploaded.url,
+          storagePath: uploaded.storagePath,
+          isCover: index == 0,
+          sortOrder: DateTime.now().millisecondsSinceEpoch + index,
+        );
+      }
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -400,7 +545,7 @@ class _ImageSectionState extends State<_ImageSection> {
                     leading: _isSaving
                         ? const CupertinoActivityIndicator()
                         : const Icon(CupertinoIcons.cloud_upload),
-                    title: const Text('Upload Local Image'),
+                    title: const Text('Upload Local Images'),
                     subtitle: const Text('Stores the file in Firebase Storage'),
                     onTap: _isSaving ? null : _uploadImage,
                   ),
@@ -761,7 +906,6 @@ class _BookingCalendar extends StatelessWidget {
                     '${month.year}-${month.month.toString().padLeft(2, '0')}',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      inherit: true,
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
                     ),

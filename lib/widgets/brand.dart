@@ -46,10 +46,11 @@ class _LogoFallback extends StatelessWidget {
     return Text(
       'KitHub',
       style: TextStyle(
-        inherit: true,
+        inherit: false,
         fontSize: height,
         fontWeight: FontWeight.w800,
         letterSpacing: 0,
+        color: CupertinoColors.label,
       ),
     );
   }
@@ -65,9 +66,11 @@ class KithubNavTitle extends StatelessWidget {
     return Text(
       title,
       style: const TextStyle(
-        inherit: true,
-        fontSize: 19,
+        inherit: false,
+        fontSize: 18,
         fontWeight: FontWeight.w700,
+        letterSpacing: 0,
+        color: CupertinoColors.label,
       ),
     );
   }

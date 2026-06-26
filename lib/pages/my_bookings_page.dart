@@ -29,6 +29,7 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
     final bookingService = BookingService();
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         leading: const KithubNavBrand(),
         middle: const KithubNavTitle('Bookings'),
         trailing: ReportIssueButton(

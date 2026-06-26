@@ -288,7 +288,6 @@ class _MonthView extends StatelessWidget {
                 _monthLabel(month),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  inherit: true,
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                 ),

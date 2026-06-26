@@ -231,8 +231,12 @@ class BookingService {
     final booking = await bookingRef.get();
     final data = booking.data();
     final itemId = data?['item_id'] as String?;
+    final status = data?['status'] as String?;
     if (itemId == null || itemId.isEmpty) {
       throw StateError('Booking item is missing.');
+    }
+    if (status != 'pending') {
+      throw StateError('Dates cannot be changed after this booking is closed.');
     }
 
     final hasConflict = await hasBookingConflict(

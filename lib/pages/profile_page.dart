@@ -44,6 +44,7 @@ class ProfilePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         leading: const KithubNavBrand(),
         middle: const KithubNavTitle('Profile'),
         trailing: ReportIssueButton(userId: userId, pageName: 'Profile'),
@@ -58,8 +59,7 @@ class ProfilePage extends StatelessWidget {
                   final profile = snapshot.data?.data();
                   return CupertinoListSection.insetGrouped(
                     margin: KithubUi.sectionMargin,
-                    backgroundColor:
-                        CupertinoColors.secondarySystemGroupedBackground,
+                    backgroundColor: CupertinoColors.transparent,
                     decoration: KithubUi.sectionDecoration(context),
                     header: Text(
                       'Account',
@@ -95,8 +95,7 @@ class ProfilePage extends StatelessWidget {
               ),
               CupertinoListSection.insetGrouped(
                 margin: KithubUi.sectionMargin,
-                backgroundColor:
-                    CupertinoColors.secondarySystemGroupedBackground,
+                backgroundColor: CupertinoColors.transparent,
                 decoration: KithubUi.sectionDecoration(context),
                 header: Text('Settings', style: KithubUi.titleStyle(context)),
                 children: [

@@ -28,16 +28,6 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Future<void> _continueAsGuest() {
-    return _signIn(
-      signIn: _authService.signInAnonymously,
-      fallbackDisplayName: 'Kithub Guest',
-      authProvider: 'anonymous',
-      providerHelp:
-          'Check Firebase Console > Authentication > Sign-in method > Anonymous.',
-    );
-  }
-
   Future<void> _signIn({
     required Future<UserCredential> Function() signIn,
     required String fallbackDisplayName,
@@ -89,6 +79,7 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: const CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         leading: KithubNavBrand(),
         middle: SizedBox.shrink(),
       ),
@@ -119,11 +110,6 @@ class _LoginPageState extends State<LoginPage> {
                             color: CupertinoColors.white,
                           )
                         : const Text('Continue with Google'),
-                  ),
-                  const SizedBox(height: 8),
-                  CupertinoButton(
-                    onPressed: _isLoading ? null : _continueAsGuest,
-                    child: const Text('Continue as Guest'),
                   ),
                   if (_errorMessage != null) ...[
                     const SizedBox(height: 16),

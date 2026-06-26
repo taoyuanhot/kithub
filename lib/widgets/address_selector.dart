@@ -39,7 +39,7 @@ class AddressSelector extends StatelessWidget {
 
         return CupertinoListSection.insetGrouped(
           margin: KithubUi.sectionMargin,
-          backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+          backgroundColor: CupertinoColors.transparent,
           decoration: KithubUi.sectionDecoration(context),
           header: Text('Saved Address', style: KithubUi.titleStyle(context)),
           footer: const Text(

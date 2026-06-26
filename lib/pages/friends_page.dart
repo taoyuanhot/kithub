@@ -4,6 +4,8 @@ import 'package:flutter/cupertino.dart';
 import '../data/services/friend_service.dart';
 import '../data/services/user_service.dart';
 import '../widgets/brand.dart';
+import '../widgets/kithub_text_area.dart';
+import '../widgets/kithub_ui.dart';
 import '../widgets/profile_avatar.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
@@ -70,6 +72,35 @@ class _FriendsPageState extends State<FriendsPage> {
     }
   }
 
+  Future<void> _confirmRemoveFriend(
+    String friendUserId,
+    String friendName,
+  ) async {
+    final confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: const Text('Remove friend?'),
+        content: Text(
+          'Remove $friendName from your friends and all groups you own?',
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await _removeFriend(friendUserId);
+    }
+  }
+
   Future<void> _removeFriend(String friendUserId) async {
     try {
       await _friendService.removeFriend(
@@ -90,6 +121,7 @@ class _FriendsPageState extends State<FriendsPage> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         middle: const KithubNavTitle('Friends'),
         trailing: ReportIssueButton(userId: widget.userId, pageName: 'Friends'),
       ),
@@ -103,7 +135,7 @@ class _FriendsPageState extends State<FriendsPage> {
                 userId: widget.userId,
                 friendService: _friendService,
                 userService: _userService,
-                onRemove: _removeFriend,
+                onRemove: _confirmRemoveFriend,
                 onAccept: _acceptFriend,
                 onReject: _rejectFriend,
               );
@@ -130,9 +162,16 @@ class _FriendsPageState extends State<FriendsPage> {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: friends),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: friends,
+                    ),
+                  ),
                   const SizedBox(width: 18),
-                  Expanded(child: search),
+                  Expanded(
+                    child: Align(alignment: Alignment.topCenter, child: search),
+                  ),
                 ],
               );
             },
@@ -156,7 +195,7 @@ class _FriendsList extends StatelessWidget {
   final String userId;
   final FriendService friendService;
   final UserService userService;
-  final ValueChanged<String> onRemove;
+  final void Function(String friendUserId, String friendName) onRemove;
   final ValueChanged<String> onAccept;
   final ValueChanged<String> onReject;
 
@@ -189,6 +228,9 @@ class _FriendsList extends StatelessWidget {
             [];
 
         return CupertinoListSection.insetGrouped(
+          margin: KithubUi.sectionMargin,
+          backgroundColor: CupertinoColors.transparent,
+          decoration: KithubUi.sectionDecoration(context),
           header: const Text('Friend List'),
           children: [
             if (snapshot.connectionState == ConnectionState.waiting)
@@ -297,7 +339,7 @@ class _FriendRow extends StatelessWidget {
   final String userId;
   final QueryDocumentSnapshot<Map<String, dynamic>> friendship;
   final UserService userService;
-  final ValueChanged<String> onRemove;
+  final void Function(String friendUserId, String friendName) onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -324,7 +366,7 @@ class _FriendRow extends StatelessWidget {
             padding: EdgeInsets.zero,
             onPressed: friendUserId.isEmpty
                 ? null
-                : () => onRemove(friendUserId),
+                : () => onRemove(friendUserId, name),
             child: const Text('Remove'),
           ),
         );
@@ -357,15 +399,18 @@ class _FriendSearch extends StatelessWidget {
     return Column(
       children: [
         CupertinoFormSection.insetGrouped(
+          margin: KithubUi.sectionMargin,
+          backgroundColor: CupertinoColors.transparent,
+          decoration: KithubUi.sectionDecoration(context),
           header: const Text('Search People'),
           footer: const Text(
             'Users appear here after they sign in once with Google.',
           ),
           children: [
-            CupertinoTextFormFieldRow(
+            KithubTextFieldRow(
               controller: controller,
               placeholder: 'Name or email',
-              prefix: const Text('Find'),
+              label: 'Find',
               onChanged: onQueryChanged,
             ),
           ],
@@ -385,6 +430,9 @@ class _FriendSearch extends StatelessWidget {
                   [];
 
               return CupertinoListSection.insetGrouped(
+                margin: KithubUi.sectionMargin,
+                backgroundColor: CupertinoColors.transparent,
+                decoration: KithubUi.sectionDecoration(context),
                 header: const Text('Results'),
                 children: [
                   if (snapshot.connectionState == ConnectionState.waiting)

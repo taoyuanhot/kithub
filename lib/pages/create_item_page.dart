@@ -9,6 +9,7 @@ import '../widgets/address_selector.dart';
 import '../widgets/brand.dart';
 import '../widgets/group_selector.dart';
 import '../widgets/kithub_ui.dart';
+import '../widgets/kithub_text_area.dart';
 import '../widgets/product_taxonomy_picker.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
@@ -70,11 +71,11 @@ class _CreateItemPageState extends State<CreateItemPage> {
     );
   }
 
-  Future<void> _pickImage() async {
+  Future<void> _pickImages() async {
     try {
-      final image = await _uploadService.pickLocalImage();
-      if (image != null) {
-        setState(() => _selectedImages = [..._selectedImages, image]);
+      final images = await _uploadService.pickLocalImages();
+      if (images.isNotEmpty) {
+        setState(() => _selectedImages = [..._selectedImages, ...images]);
       }
     } catch (error) {
       setState(() => _message = '$error');
@@ -150,9 +151,9 @@ class _CreateItemPageState extends State<CreateItemPage> {
         _selectedLatitude = null;
         _selectedLongitude = null;
         _selectedImages = const [];
-        _message = 'Item created. Check Items.';
+        _message = 'Item created.';
       });
-      if (widget.popOnCreated && mounted) {
+      if (mounted && (widget.popOnCreated || Navigator.of(context).canPop())) {
         Navigator.of(context).pop();
       }
     } catch (error) {
@@ -172,6 +173,7 @@ class _CreateItemPageState extends State<CreateItemPage> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         middle: const KithubNavTitle('Add'),
         trailing: ReportIssueButton(
           userId: widget.userId,
@@ -194,40 +196,43 @@ class _CreateItemPageState extends State<CreateItemPage> {
                 ? 'Loading groups... You can still create a private item.'
                 : groups.isEmpty
                 ? 'No groups yet. This item will be visible only to you.'
-                : 'Visible to ${_selectedGroupIds.length} selected groups. You are always included.';
+                : 'Visible to ${_selectedGroupIds.length} selected groups. You are included automatically.';
 
             return WebPageContainer(
               child: ListView(
                 children: [
                   CupertinoFormSection.insetGrouped(
+                    margin: KithubUi.sectionMargin,
+                    backgroundColor: CupertinoColors.transparent,
+                    decoration: KithubUi.sectionDecoration(context),
                     header: const Text('Item'),
                     children: [
-                      CupertinoTextFormFieldRow(
+                      KithubTextFieldRow(
                         controller: _titleController,
                         placeholder: 'Tent, drill, camera...',
-                        prefix: const Text('Title'),
+                        label: 'Title',
                         onChanged: (_) => setState(() {}),
                       ),
-                      CupertinoTextFormFieldRow(
+                      KithubTextAreaRow(
                         controller: _descriptionController,
+                        label: 'Notes',
                         placeholder: 'Optional notes',
-                        prefix: const Text('Notes'),
                         maxLines: 3,
                       ),
-                      CupertinoTextFormFieldRow(
+                      KithubTextFieldRow(
                         controller: _brandController,
                         placeholder: 'Brand',
-                        prefix: const Text('Brand'),
+                        label: 'Brand',
                       ),
-                      CupertinoTextFormFieldRow(
+                      KithubTextFieldRow(
                         controller: _modelController,
                         placeholder: 'Model',
-                        prefix: const Text('Model'),
+                        label: 'Model',
                       ),
-                      CupertinoTextFormFieldRow(
+                      KithubTextFieldRow(
                         controller: _sizeController,
                         placeholder: 'Small, M, 2-person, 18V...',
-                        prefix: const Text('Size'),
+                        label: 'Size',
                       ),
                       CupertinoFormRow(
                         prefix: const Text('Condition'),
@@ -248,6 +253,9 @@ class _CreateItemPageState extends State<CreateItemPage> {
                     ],
                   ),
                   CupertinoListSection.insetGrouped(
+                    margin: KithubUi.sectionMargin,
+                    backgroundColor: CupertinoColors.transparent,
+                    decoration: KithubUi.sectionDecoration(context),
                     header: const Text('Photo'),
                     children: [
                       CupertinoListTile(
@@ -272,10 +280,10 @@ class _CreateItemPageState extends State<CreateItemPage> {
                               : '${_selectedImages.length} photo(s) selected',
                         ),
                         subtitle: const Text(
-                          'Image is compressed before upload.',
+                          'Select one or more photos. Images are compressed before upload.',
                         ),
                         trailing: const Icon(CupertinoIcons.plus_circle),
-                        onTap: _pickImage,
+                        onTap: _pickImages,
                       ),
                       for (
                         var index = 0;

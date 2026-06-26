@@ -160,6 +160,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         middle: KithubNavTitle(_titleForMode(widget.mode)),
         trailing: ReportIssueButton(
           userId: widget.userId,
@@ -182,6 +183,8 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
             final status = booking['status'] as String? ?? 'pending';
             final isOwner = booking['owner_user_id'] == widget.userId;
             final isBorrower = booking['borrower_user_id'] == widget.userId;
+            final canChangeDates =
+                (isOwner || isBorrower) && status == 'pending';
 
             return WebPageContainer(
               child: ListView(
@@ -233,11 +236,18 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                       style: KithubUi.titleStyle(context),
                     ),
                     children: [
-                      if (isOwner || isBorrower)
-                        CupertinoListTile(
-                          title: const Text('Edit Dates'),
-                          subtitle: const Text('Adjust booking date range'),
-                          onTap: _isSaving ? null : () => _editDates(booking),
+                      if (canChangeDates)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          child: CupertinoButton.filled(
+                            onPressed: _isSaving
+                                ? null
+                                : () => _editDates(booking),
+                            child: const Text('Edit Dates'),
+                          ),
                         ),
                       if (isOwner && status == 'pending') ...[
                         CupertinoListTile(

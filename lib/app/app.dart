@@ -21,6 +21,7 @@ class KithubApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return CupertinoApp(
       title: 'Kithub',
+      scrollBehavior: const KithubScrollBehavior(),
       theme: const CupertinoThemeData(
         brightness: Brightness.light,
         primaryColor: CupertinoColors.activeBlue,
@@ -46,6 +47,36 @@ class KithubApp extends StatelessWidget {
         ),
       ),
       home: home ?? const AuthGate(),
+    );
+  }
+}
+
+class KithubScrollBehavior extends CupertinoScrollBehavior {
+  const KithubScrollBehavior();
+
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewportWidth = MediaQuery.sizeOf(context).width;
+        final gap = ((viewportWidth - constraints.maxWidth) / 2).clamp(
+          0.0,
+          double.infinity,
+        );
+        return RawScrollbar(
+          controller: details.controller,
+          thumbVisibility: details.controller != null,
+          thickness: 8,
+          radius: const Radius.circular(10),
+          padding: EdgeInsets.only(right: -gap),
+          thumbColor: CupertinoColors.activeBlue.withValues(alpha: 0.85),
+          child: child,
+        );
+      },
     );
   }
 }
@@ -123,6 +154,7 @@ class _BootstrapGateState extends State<_BootstrapGate> {
         if (snapshot.connectionState != ConnectionState.done) {
           return const CupertinoPageScaffold(
             navigationBar: CupertinoNavigationBar(
+              transitionBetweenRoutes: false,
               leading: KithubNavBrand(),
               middle: SizedBox.shrink(),
             ),
@@ -159,6 +191,7 @@ class _BootstrapErrorPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: const CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         leading: KithubNavBrand(),
         middle: SizedBox.shrink(),
       ),
@@ -290,7 +323,10 @@ class _PlaceholderTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
-      navigationBar: CupertinoNavigationBar(middle: KithubNavTitle(title)),
+      navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
+        middle: KithubNavTitle(title),
+      ),
       child: const SafeArea(child: Center(child: Text('Kithub'))),
     );
   }

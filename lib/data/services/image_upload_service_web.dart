@@ -42,6 +42,18 @@ class ImageUploadService {
     );
   }
 
+  Future<List<LocalImage>> pickLocalImages() async {
+    final files = await _pickImages(multiple: true);
+    return [
+      for (final file in files)
+        LocalImage(
+          name: file.name,
+          previewUrl: html.Url.createObjectUrl(file),
+          file: file,
+        ),
+    ];
+  }
+
   Future<UploadedImage> uploadItemImage({
     required LocalImage image,
     required String ownerUserId,
@@ -98,17 +110,18 @@ class ImageUploadService {
   }
 
   Future<html.File?> _pickImage() async {
+    final files = await _pickImages();
+    return files.isEmpty ? null : files.first;
+  }
+
+  Future<List<html.File>> _pickImages({bool multiple = false}) async {
     final input = html.FileUploadInputElement()
       ..accept = 'image/*'
-      ..multiple = false;
+      ..multiple = multiple;
     input.click();
 
     await input.onChange.first;
-    final file = input.files?.isNotEmpty == true ? input.files!.first : null;
-    if (file == null) {
-      return null;
-    }
-    return file;
+    return input.files?.toList() ?? const [];
   }
 
   Future<UploadedImage> _uploadCompressed({

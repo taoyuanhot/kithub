@@ -7,6 +7,7 @@ import '../widgets/booking_availability.dart';
 import '../widgets/brand.dart';
 import '../widgets/date_range_calendar.dart';
 import '../widgets/kithub_ui.dart';
+import '../widgets/kithub_text_area.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 import 'booking_detail_page.dart';
@@ -88,6 +89,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         middle: const KithubNavTitle('Request'),
         trailing: ReportIssueButton(
           userId: widget.userId,
@@ -125,7 +127,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                       ),
                     ],
                   ),
-                  _BorrowingTimeSection(
+                  BorrowingTimeSection(
                     itemId: widget.itemId,
                     messageController: _messageController,
                     visibleMonth: _visibleMonth,
@@ -200,8 +202,9 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
   }
 }
 
-class _BorrowingTimeSection extends StatelessWidget {
-  const _BorrowingTimeSection({
+class BorrowingTimeSection extends StatelessWidget {
+  const BorrowingTimeSection({
+    super.key,
     required this.itemId,
     required this.messageController,
     required this.visibleMonth,
@@ -282,9 +285,9 @@ class _BorrowingTimeSection extends StatelessWidget {
                       '${bookingSnapshot.error ?? blockSnapshot.error}',
                     ),
                   ),
-                CupertinoTextFormFieldRow(
+                KithubTextAreaRow(
                   controller: messageController,
-                  prefix: const Text('Message'),
+                  label: 'Message',
                   placeholder: 'Optional request note',
                   maxLines: 3,
                 ),

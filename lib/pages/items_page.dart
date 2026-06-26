@@ -76,6 +76,7 @@ class _ItemsPageState extends State<ItemsPage> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         leading: const KithubNavBrand(),
         middle: const KithubNavTitle('Items'),
         trailing: ReportIssueButton(userId: widget.userId, pageName: 'Items'),

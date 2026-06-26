@@ -6,6 +6,9 @@ import '../data/services/group_service.dart';
 import '../data/services/item_service.dart';
 import '../data/services/user_service.dart';
 import '../widgets/brand.dart';
+import '../widgets/kithub_text_area.dart';
+import '../widgets/kithub_ui.dart';
+import '../widgets/profile_avatar.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 
@@ -256,6 +259,7 @@ class _GroupsPageState extends State<GroupsPage> {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         middle: const KithubNavTitle('Groups'),
         trailing: ReportIssueButton(userId: widget.userId, pageName: 'Groups'),
       ),
@@ -359,12 +363,15 @@ class _CreateGroupForm extends StatelessWidget {
     return Column(
       children: [
         CupertinoFormSection.insetGrouped(
+          margin: KithubUi.sectionMargin,
+          backgroundColor: CupertinoColors.transparent,
+          decoration: KithubUi.sectionDecoration(context),
           header: const Text('Create Group'),
           children: [
-            CupertinoTextFormFieldRow(
+            KithubTextFieldRow(
               controller: controller,
               placeholder: 'Neighbors, ski crew, studio...',
-              prefix: const Text('Name'),
+              label: 'Name',
               onFieldSubmitted: (_) => isSaving ? null : onCreate(),
             ),
           ],
@@ -421,6 +428,9 @@ class _GroupsColumn extends StatelessWidget {
         createGroupForm,
         const SizedBox(height: 16),
         CupertinoListSection.insetGrouped(
+          margin: KithubUi.sectionMargin,
+          backgroundColor: CupertinoColors.transparent,
+          decoration: KithubUi.sectionDecoration(context),
           header: const Text('Owned Groups'),
           children: [
             if (error != null)
@@ -550,6 +560,9 @@ class _GroupDetailColumnState extends State<_GroupDetailColumn> {
     final group = widget.selectedGroup;
     if (group == null) {
       return CupertinoListSection.insetGrouped(
+        margin: KithubUi.sectionMargin,
+        backgroundColor: CupertinoColors.transparent,
+        decoration: KithubUi.sectionDecoration(context),
         header: const Text('Members'),
         children: const [
           CupertinoListTile(
@@ -582,6 +595,9 @@ class _GroupDetailColumnState extends State<_GroupDetailColumn> {
             return Column(
               children: [
                 CupertinoListSection.insetGrouped(
+                  margin: KithubUi.sectionMargin,
+                  backgroundColor: CupertinoColors.transparent,
+                  decoration: KithubUi.sectionDecoration(context),
                   header: Text('$groupName Members'),
                   children: [
                     if (snapshot.connectionState == ConnectionState.waiting)
@@ -618,15 +634,18 @@ class _GroupDetailColumnState extends State<_GroupDetailColumn> {
           },
         ),
         CupertinoFormSection.insetGrouped(
+          margin: KithubUi.sectionMargin,
+          backgroundColor: CupertinoColors.transparent,
+          decoration: KithubUi.sectionDecoration(context),
           header: const Text('Search Friends'),
           footer: const Text(
             'Search works for users who have signed in at least once with Google.',
           ),
           children: [
-            CupertinoTextFormFieldRow(
+            KithubTextFieldRow(
               controller: widget.searchController,
               placeholder: 'Search by name or email',
-              prefix: const Text('Find'),
+              label: 'Find',
               onChanged: (value) {
                 setState(() {
                   _query = value.trim().toLowerCase();
@@ -645,6 +664,9 @@ class _GroupDetailColumnState extends State<_GroupDetailColumn> {
                       .toList() ??
                   [];
               return CupertinoListSection.insetGrouped(
+                margin: KithubUi.sectionMargin,
+                backgroundColor: CupertinoColors.transparent,
+                decoration: KithubUi.sectionDecoration(context),
                 header: const Text('Results'),
                 children: [
                   if (snapshot.connectionState == ConnectionState.waiting)
@@ -706,6 +728,9 @@ class _AvailableFriendsSection extends StatelessWidget {
             [];
 
         return CupertinoListSection.insetGrouped(
+          margin: KithubUi.sectionMargin,
+          backgroundColor: CupertinoColors.transparent,
+          decoration: KithubUi.sectionDecoration(context),
           header: const Text('Friends Not In This Group'),
           children: [
             if (snapshot.connectionState == ConnectionState.waiting)
@@ -753,7 +778,10 @@ class _FriendCandidateRow extends StatelessWidget {
       builder: (context, snapshot) {
         final data = snapshot.data?.data();
         return CupertinoListTile(
-          leading: const Icon(CupertinoIcons.person_add),
+          leading: ProfileAvatar(
+            imageUrl: data?['avatar_url'] as String?,
+            fallbackIcon: CupertinoIcons.person_add,
+          ),
           title: Text(data?['display_name'] as String? ?? friendUserId),
           subtitle: Text(data?['email'] as String? ?? friendUserId),
           trailing: CupertinoButton(
@@ -791,8 +819,9 @@ class _MemberRow extends StatelessWidget {
         final isOwner = memberUserId == currentUserId;
 
         return CupertinoListTile(
-          leading: Icon(
-            isOwner
+          leading: ProfileAvatar(
+            imageUrl: data?['avatar_url'] as String?,
+            fallbackIcon: isOwner
                 ? CupertinoIcons.person_crop_circle_fill
                 : CupertinoIcons.person,
           ),

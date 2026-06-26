@@ -38,10 +38,11 @@ class ReportIssueButton extends StatelessWidget {
           Text(
             AppVersion.label,
             style: TextStyle(
-              inherit: true,
+              inherit: false,
               fontSize: 11,
               fontWeight: FontWeight.w600,
               letterSpacing: 0,
+              color: CupertinoColors.activeBlue,
             ),
           ),
         ],

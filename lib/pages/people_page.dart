@@ -16,6 +16,7 @@ class PeoplePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
+        transitionBetweenRoutes: false,
         leading: const KithubNavBrand(),
         middle: const KithubNavTitle('People'),
         trailing: ReportIssueButton(userId: userId, pageName: 'People'),

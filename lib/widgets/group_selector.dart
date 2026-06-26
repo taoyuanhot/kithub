@@ -20,7 +20,7 @@ class GroupSelector extends StatelessWidget {
     if (groups.isEmpty) {
       return CupertinoListSection.insetGrouped(
         margin: KithubUi.sectionMargin,
-        backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+        backgroundColor: CupertinoColors.transparent,
         decoration: KithubUi.sectionDecoration(context),
         header: Text('Visibility', style: KithubUi.titleStyle(context)),
         children: const [
@@ -35,7 +35,7 @@ class GroupSelector extends StatelessWidget {
 
     return CupertinoListSection.insetGrouped(
       margin: KithubUi.sectionMargin,
-      backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+      backgroundColor: CupertinoColors.transparent,
       decoration: KithubUi.sectionDecoration(context),
       header: Text('Visibility', style: KithubUi.titleStyle(context)),
       footer: const Text(

@@ -59,10 +59,9 @@ class _ProductTaxonomyPickerState extends State<ProductTaxonomyPicker> {
   Widget build(BuildContext context) {
     return CupertinoListSection.insetGrouped(
       margin: KithubUi.sectionMargin,
-      backgroundColor: CupertinoColors.secondarySystemGroupedBackground,
+      backgroundColor: CupertinoColors.transparent,
       decoration: KithubUi.sectionDecoration(context),
       header: Text('Product Category', style: KithubUi.titleStyle(context)),
-      footer: const Text('Search and select the closest product category.'),
       children: [
         CupertinoListTile(
           leading: const Icon(CupertinoIcons.tag),
@@ -73,13 +72,15 @@ class _ProductTaxonomyPickerState extends State<ProductTaxonomyPicker> {
                 : 'ID ${widget.selectedId}',
           ),
         ),
-        CupertinoTextFormFieldRow(
-          controller: _controller,
-          prefix: const Text('Search'),
-          placeholder: 'tent, camera, drill...',
-          onChanged: (value) {
-            setState(() => _query = value);
-          },
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          child: CupertinoSearchTextField(
+            controller: _controller,
+            placeholder: 'Search category: tent, camera, drill...',
+            onChanged: (value) {
+              setState(() => _query = value);
+            },
+          ),
         ),
         FutureBuilder<List<ProductTaxonomyCategory>>(
           future: _service.search(_query),
