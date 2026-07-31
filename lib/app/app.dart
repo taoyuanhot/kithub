@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/cupertino.dart';
 
@@ -12,10 +14,34 @@ import '../pages/people_page.dart';
 import '../pages/profile_page.dart';
 import '../widgets/brand.dart';
 
-class KithubApp extends StatelessWidget {
+class KithubApp extends StatefulWidget {
   const KithubApp({super.key, this.home});
 
   final Widget? home;
+
+  @override
+  State<KithubApp> createState() => _KithubAppState();
+}
+
+class _KithubAppState extends State<KithubApp> {
+  bool _didPrecacheUiImages = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didPrecacheUiImages) {
+      return;
+    }
+    _didPrecacheUiImages = true;
+    for (final path in const [
+      'assets/logo/web/kithub_ico.png',
+      'assets/logo/web/kithub_cap.png',
+      'assets/logo/web/kithub_ico_full.png',
+      'assets/logo/web/kithub_vertical.png',
+    ]) {
+      unawaited(precacheImage(AssetImage(path), context));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +72,7 @@ class KithubApp extends StatelessWidget {
           tabLabelTextStyle: TextStyle(fontSize: 12, letterSpacing: 0),
         ),
       ),
-      home: home ?? const AuthGate(),
+      home: widget.home ?? const AuthGate(),
     );
   }
 }
@@ -133,7 +159,7 @@ class _BootstrapGateState extends State<_BootstrapGate> {
       photoUrl: widget.user.photoURL,
       authProvider: widget.user.isAnonymous ? 'anonymous' : 'firebase',
     );
-    await ItemService().refreshVisibilityForOwner(widget.user.uid);
+    unawaited(ItemService().refreshVisibilityForOwner(widget.user.uid));
   }
 
   void _retry() {

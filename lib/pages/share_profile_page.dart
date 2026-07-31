@@ -31,13 +31,18 @@ class _ShareProfilePageState extends State<ShareProfilePage> {
   }) async {
     setState(() {
       _isDownloading = true;
-      _downloadMessage = null;
+      _downloadMessage = 'Preparing PNG export...';
     });
     try {
       await ShareImageService().downloadProfileSharePng(
         displayName: displayName,
         link: link,
         items: items,
+        onProgress: (message) {
+          if (mounted) {
+            setState(() => _downloadMessage = message);
+          }
+        },
       );
       if (mounted) {
         setState(() => _downloadMessage = 'PNG download started.');
@@ -106,17 +111,53 @@ class _ShareProfilePageState extends State<ShareProfilePage> {
                                 items: items,
                               ),
                         child: _isDownloading
-                            ? const CupertinoActivityIndicator(
-                                color: CupertinoColors.white,
+                            ? const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  CupertinoActivityIndicator(
+                                    color: CupertinoColors.white,
+                                  ),
+                                  SizedBox(width: 10),
+                                  Text('Preparing PNG'),
+                                ],
                               )
                             : const Text('Download PNG'),
                       ),
                       if (_downloadMessage != null) ...[
                         const SizedBox(height: 12),
-                        Text(
-                          _downloadMessage!,
-                          textAlign: TextAlign.center,
-                          style: KithubUi.detailStyle(context),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: KithubUi.softPanelDecoration(context),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (_isDownloading) ...[
+                                const CupertinoActivityIndicator(),
+                                const SizedBox(width: 10),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  _downloadMessage!,
+                                  textAlign: TextAlign.center,
+                                  style:
+                                      _downloadMessage!.startsWith(
+                                            'Download failed',
+                                          ) ||
+                                          _downloadMessage!.contains(
+                                            'blocked',
+                                          ) ||
+                                          _downloadMessage!.contains('failed')
+                                      ? KithubUi.detailStyle(context).copyWith(
+                                          color: CupertinoColors.systemRed,
+                                        )
+                                      : KithubUi.detailStyle(context),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ],
@@ -150,14 +191,21 @@ class _SharePreviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final previewItems = items.take(6).toList();
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: KithubUi.sectionDecoration(context),
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: CupertinoColors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: CupertinoColors.systemGrey4.resolveFrom(context),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const KithubLogo(height: 30),
-          const SizedBox(height: 24),
+          const KithubLogo(height: 32),
+          const SizedBox(height: 26),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ProfileAvatar(imageUrl: avatarUrl, size: 54),
               const SizedBox(width: 14),
@@ -171,47 +219,113 @@ class _SharePreviewCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(CupertinoIcons.qrcode, size: 30),
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: CupertinoColors.black,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  CupertinoIcons.qrcode,
+                  size: 28,
+                  color: CupertinoColors.white,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 18),
-          Text(
-            '${items.length} active item(s)',
-            style: KithubUi.bodyStyle(
-              context,
-            ).copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 10),
-          if (previewItems.isEmpty)
-            Text('No active items yet', style: KithubUi.detailStyle(context))
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+          const SizedBox(height: 24),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: CupertinoColors.systemGrey6.resolveFrom(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: CupertinoColors.systemGrey5.resolveFrom(context),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final title in previewItems)
-                  Container(
-                    width: 150,
-                    padding: const EdgeInsets.all(8),
-                    decoration: KithubUi.softPanelDecoration(context),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ItemThumbnail(imageUrl: title.imageUrl, size: 64),
-                        const SizedBox(height: 8),
-                        Text(
-                          title.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: KithubUi.detailStyle(context),
-                        ),
-                      ],
-                    ),
+                Text(
+                  '${items.length} active item(s)',
+                  style: KithubUi.bodyStyle(
+                    context,
+                  ).copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 12),
+                if (previewItems.isEmpty)
+                  Text(
+                    'No active items yet',
+                    style: KithubUi.detailStyle(context),
+                  )
+                else
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cardWidth = constraints.maxWidth < 540
+                          ? constraints.maxWidth
+                          : (constraints.maxWidth - 12) / 2;
+                      return Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          for (final item in previewItems)
+                            Container(
+                              width: cardWidth,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: CupertinoColors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: CupertinoColors.systemGrey5
+                                      .resolveFrom(context),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  ItemThumbnail(
+                                    imageUrl: item.imageUrl,
+                                    size: 50,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      item.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: KithubUi.bodyStyle(
+                                        context,
+                                      ).copyWith(fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      );
+                    },
                   ),
               ],
             ),
+          ),
           const SizedBox(height: 18),
-          Text(link, style: KithubUi.detailStyle(context)),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: CupertinoColors.black,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              link,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: KithubUi.detailStyle(
+                context,
+              ).copyWith(color: CupertinoColors.white),
+            ),
+          ),
         ],
       ),
     );

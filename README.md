@@ -2,7 +2,7 @@
 
 Kithub is a Flutter + Firebase app for lending and borrowing everyday gear with trusted people.
 
-Current version: `1.0.1+2`
+Current version: `1.0.2+3`
 
 ## Current scope
 
@@ -27,6 +27,23 @@ Current version: `1.0.1+2`
 flutter pub get
 flutter run -d chrome --dart-define=MAPBOX_ACCESS_TOKEN=your_mapbox_token
 ```
+
+## Logo Assets
+
+The app logo is rendered from fixed PNG assets under `assets/logo/web/`.
+
+Required files:
+
+- `assets/logo/web/kithub_ico.png`: icon-only logo, 256 x 256, transparent PNG, RGBA, non-interlaced.
+- `assets/logo/web/kithub_cap.png`: wordmark/caption logo, 600 x 180, transparent PNG, RGBA, non-interlaced.
+
+When regenerating the logo:
+
+- Export as PNG with transparency preserved.
+- Keep the exact filenames and paths above.
+- Avoid indexed-color, CMYK, progressive/interlaced, or color-profile-heavy exports.
+- Rebuild with `flutter build web`; Flutter bundles these files as `/assets/assets/logo/web/...`.
+- The app uses a web-native image renderer for these logo files on Flutter Web, which avoids CanvasKit image-painting differences seen on Firebase Hosting.
 
 ## Firebase
 

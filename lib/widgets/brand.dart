@@ -1,58 +1,43 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
 
-class KithubLogo extends StatelessWidget {
-  const KithubLogo({
+import 'logo_native_image_stub.dart'
+    if (dart.library.js_interop) 'logo_native_image_web.dart';
+
+class KithubLogoImage extends StatelessWidget {
+  const KithubLogoImage({
     super.key,
-    this.variant = KithubLogoVariant.full,
+    this.variant = KithubLogoVariant.icon,
     this.height = 28,
   });
 
   final KithubLogoVariant variant;
   final double height;
 
-  @override
-  Widget build(BuildContext context) {
-    final asset = switch (variant) {
-      KithubLogoVariant.full => 'assets/logo/web/kithub_ico_full.png',
+  String get _assetKey {
+    return switch (variant) {
+      KithubLogoVariant.full => 'assets/logo/web/kithub_ico.png',
       KithubLogoVariant.word => 'assets/logo/web/kithub_cap.png',
       KithubLogoVariant.icon => 'assets/logo/web/kithub_ico.png',
     };
-    if (kIsWeb) {
-      return Image.network(
-        '/assets/$asset',
-        height: height,
-        fit: BoxFit.contain,
-        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
-        errorBuilder: (_, _, _) =>
-            _LogoFallback(variant: variant, height: height),
-      );
-    }
-    return Image.asset(asset, height: height, fit: BoxFit.contain);
   }
-}
 
-class _LogoFallback extends StatelessWidget {
-  const _LogoFallback({required this.variant, required this.height});
-
-  final KithubLogoVariant variant;
-  final double height;
+  double get _width => _widthForVariant(variant, height);
 
   @override
   Widget build(BuildContext context) {
-    if (variant == KithubLogoVariant.icon) {
-      return Icon(CupertinoIcons.cube_box_fill, size: height);
-    }
-    return Text(
-      'KitHub',
-      style: TextStyle(
-        inherit: false,
-        fontSize: height,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 0,
-        color: CupertinoColors.label,
-      ),
+    return buildNativeLogoImage(
+      assetKey: _assetKey,
+      width: _width,
+      height: height,
     );
+  }
+
+  double _widthForVariant(KithubLogoVariant variant, double height) {
+    return switch (variant) {
+      KithubLogoVariant.full => height,
+      KithubLogoVariant.icon => height,
+      KithubLogoVariant.word => height * 3.34,
+    };
   }
 }
 
@@ -86,9 +71,9 @@ class KithubNavBrand extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          KithubLogo(variant: KithubLogoVariant.icon, height: 24),
+          KithubLogoImage(variant: KithubLogoVariant.icon, height: 24),
           SizedBox(width: 20),
-          KithubLogo(variant: KithubLogoVariant.word, height: 22),
+          KithubLogoImage(variant: KithubLogoVariant.word, height: 22),
         ],
       ),
     );
@@ -103,12 +88,14 @@ class KithubVerticalBrand extends StatelessWidget {
     return const Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        KithubLogo(variant: KithubLogoVariant.icon, height: 92),
+        KithubLogoImage(variant: KithubLogoVariant.icon, height: 92),
         SizedBox(height: 18),
-        KithubLogo(variant: KithubLogoVariant.word, height: 44),
+        KithubLogoImage(variant: KithubLogoVariant.word, height: 44),
       ],
     );
   }
 }
+
+typedef KithubLogo = KithubLogoImage;
 
 enum KithubLogoVariant { full, word, icon }

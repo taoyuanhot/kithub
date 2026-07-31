@@ -17,14 +17,36 @@ class ItemThumbnail extends StatelessWidget {
         width: size,
         height: size,
         color: CupertinoColors.systemGrey5.resolveFrom(context),
-        child: url == null || url.isEmpty
-            ? const Icon(CupertinoIcons.cube_box)
-            : Image.network(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _ItemPlaceholder(size: size),
+            if (url != null && url.isNotEmpty)
+              Image.network(
                 url,
                 fit: BoxFit.cover,
                 webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
-                errorBuilder: (_, _, _) => const Icon(CupertinoIcons.cube_box),
+                errorBuilder: (_, _, _) => _ItemPlaceholder(size: size),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ItemPlaceholder extends StatelessWidget {
+  const _ItemPlaceholder({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Icon(
+        CupertinoIcons.cube_box,
+        size: size * 0.34,
+        color: CupertinoColors.activeBlue.resolveFrom(context),
       ),
     );
   }

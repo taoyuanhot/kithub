@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.2+3 - 2026-07-31
+
+- Fixed in-app Kithub logo rendering for Firebase Hosting web builds by using bundled web logo assets consistently.
+- Documented the required logo asset layout and generation notes in README.
+- Refined share catalog PNG export with a cleaner black, white, and grey product-catalog layout.
+- Added share export progress and clearer failure messaging for image/CORS issues.
+- Improved share catalog sizing so the item count badge and selected gear rows have enough breathing room.
+- Updated item detail visibility display to prefer readable group and user names over raw IDs.
+- Polished form textarea styling and spacing across booking requests, item editing, profile editing, and reports.
+
 ## 1.0.1+2 - 2026-06-25
 
 - Added Firebase Hosting configuration for Flutter web deployment.

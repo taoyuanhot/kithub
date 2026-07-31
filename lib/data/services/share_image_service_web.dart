@@ -3,6 +3,8 @@
 import 'dart:html' as html;
 import 'dart:math' as math;
 
+import 'package:firebase_storage/firebase_storage.dart';
+
 class ShareCatalogItem {
   const ShareCatalogItem({required this.title, this.imageUrl});
 
@@ -15,49 +17,78 @@ class ShareImageService {
     required String displayName,
     required String link,
     required List<ShareCatalogItem> items,
+    void Function(String message)? onProgress,
   }) async {
+    final objectUrls = <String>[];
     final canvas = html.CanvasElement(width: 1200, height: 1600);
     final ctx = canvas.context2D;
     final itemImages = <String, html.ImageElement?>{};
-    for (final item in items.take(8)) {
-      final url = item.imageUrl?.trim();
-      if (url != null && url.isNotEmpty) {
-        itemImages[item.title] = await _loadImage(url);
+    try {
+      final drawableItems = items.take(8).toList();
+      final requestedImageCount = drawableItems
+          .where((item) => item.imageUrl?.trim().isNotEmpty ?? false)
+          .length;
+      var loadedImageCount = 0;
+      for (var index = 0; index < drawableItems.length; index++) {
+        final item = drawableItems[index];
+        final url = item.imageUrl?.trim();
+        if (url != null && url.isNotEmpty) {
+          onProgress?.call(
+            'Loading item photos ${index + 1}/${drawableItems.length}...',
+          );
+          final image = await _loadImage(url, objectUrls);
+          if (image != null) {
+            loadedImageCount++;
+          }
+          itemImages[_imageKey(item)] = image;
+        }
+      }
+
+      if (requestedImageCount > 0 && loadedImageCount == 0) {
+        throw StateError(
+          'No item photos could be loaded into the PNG. '
+          'The app can display the photos, but the browser blocked using them '
+          'for canvas export. Check Firebase Storage CORS for this domain.',
+        );
+      }
+
+      onProgress?.call('Composing catalog PNG...');
+      if (items.length == 1) {
+        await _drawSingleItemCatalog(
+          ctx: ctx,
+          displayName: displayName,
+          link: link,
+          item: items.first,
+          image: itemImages[_imageKey(items.first)],
+        );
+      } else {
+        await _drawMultiItemCatalog(
+          ctx: ctx,
+          displayName: displayName,
+          link: link,
+          items: items,
+          itemImages: itemImages,
+        );
+      }
+
+      late final html.Blob blob;
+      blob = await canvas.toBlob('image/png');
+      onProgress?.call('Starting download...');
+      final url = html.Url.createObjectUrl(blob);
+      html.AnchorElement(href: url)
+        ..download = 'kithub-catalog.png'
+        ..click();
+      html.Url.revokeObjectUrl(url);
+    } catch (error) {
+      if (error is StateError) {
+        rethrow;
+      }
+      throw StateError('PNG export failed: $error');
+    } finally {
+      for (final objectUrl in objectUrls) {
+        html.Url.revokeObjectUrl(objectUrl);
       }
     }
-
-    if (items.length == 1) {
-      await _drawSingleItemCatalog(
-        ctx: ctx,
-        displayName: displayName,
-        link: link,
-        item: items.first,
-        image: itemImages[items.first.title],
-      );
-    } else {
-      await _drawMultiItemCatalog(
-        ctx: ctx,
-        displayName: displayName,
-        link: link,
-        items: items,
-        itemImages: itemImages,
-      );
-    }
-
-    late final html.Blob blob;
-    try {
-      blob = await canvas.toBlob('image/png');
-    } catch (error) {
-      throw StateError(
-        'Browser blocked PNG export after drawing item photos. '
-        'Firebase Storage CORS may need to allow this web domain. $error',
-      );
-    }
-    final url = html.Url.createObjectUrl(blob);
-    html.AnchorElement(href: url)
-      ..download = 'kithub-catalog.png'
-      ..click();
-    html.Url.revokeObjectUrl(url);
   }
 
   Future<void> _drawMultiItemCatalog({
@@ -68,62 +99,79 @@ class ShareImageService {
     required Map<String, html.ImageElement?> itemImages,
   }) async {
     _paintBackground(ctx);
-    _roundedRect(ctx, 72, 72, 1056, 1456, 34);
+    _drawShadow(ctx, blur: 32, offsetY: 14, color: 'rgba(0,0,0,0.08)');
+    _roundedRect(ctx, 70, 64, 1060, 1472, 34);
     ctx
       ..fillStyle = '#ffffff'
       ..fill()
-      ..strokeStyle = '#d7e9ff'
-      ..lineWidth = 3
+      ..strokeStyle = '#d6d6d2'
+      ..lineWidth = 2
       ..stroke();
+    _clearShadow(ctx);
 
-    await _drawBrand(ctx, 108, 112, 54);
+    await _drawBrand(ctx, 108, 108, 52);
+    ctx
+      ..fillStyle = '#8c8c88'
+      ..font = '18px sans-serif'
+      ..fillText('CURATED LENDING CATALOG', 108, 222)
+      ..fillStyle = '#111111'
+      ..font = 'bold 62px sans-serif';
+    _fillWrappedText(ctx, displayName, 108, 296, 650, 64, 1);
+    ctx
+      ..fillStyle = '#4e4e4a'
+      ..font = '26px sans-serif'
+      ..fillText('Borrowable gear from people you trust.', 108, 350);
+
+    _roundedRect(ctx, 800, 142, 256, 92, 24);
     ctx
       ..fillStyle = '#111111'
-      ..font = 'bold 42px sans-serif'
-      ..fillText('GEAR CATALOG', 108, 245)
-      ..font = '28px sans-serif'
-      ..fillStyle = '#3d3d3d'
-      ..fillText('Curated from $displayName', 108, 288);
+      ..fill()
+      ..fillStyle = '#ffffff'
+      ..font = 'bold 40px sans-serif'
+      ..fillText('${items.length}', 834, 196)
+      ..font = '18px sans-serif'
+      ..fillStyle = 'rgba(255,255,255,0.74)'
+      ..fillText('active items', 920, 194);
 
     final heroItems = items.take(3).toList();
     if (heroItems.isNotEmpty) {
-      _drawPhotoTile(ctx, 108, 342, 520, 360, heroItems.first, itemImages);
+      _drawPhotoTile(ctx, 108, 418, 584, 398, heroItems.first, itemImages);
     }
     if (heroItems.length > 1) {
-      _drawPhotoTile(ctx, 650, 342, 370, 168, heroItems[1], itemImages);
+      _drawPhotoTile(ctx, 720, 418, 372, 185, heroItems[1], itemImages);
     }
     if (heroItems.length > 2) {
-      _drawPhotoTile(ctx, 650, 534, 370, 168, heroItems[2], itemImages);
+      _drawPhotoTile(ctx, 720, 631, 372, 185, heroItems[2], itemImages);
     }
 
-    _roundedRect(ctx, 108, 746, 1012, 520, 28);
+    _roundedRect(ctx, 108, 878, 984, 374, 28);
     ctx
-      ..fillStyle = '#f5f7fb'
+      ..fillStyle = '#f3f3f1'
       ..fill()
-      ..strokeStyle = '#e0ebf7'
-      ..lineWidth = 2
+      ..strokeStyle = '#dededb'
+      ..lineWidth = 1.5
       ..stroke();
     ctx
       ..fillStyle = '#111111'
-      ..font = 'bold 34px sans-serif'
-      ..fillText('${items.length} borrowable item(s)', 148, 808);
+      ..font = 'bold 30px sans-serif'
+      ..fillText('Selected gear', 148, 940);
 
     final catalogItems = items.take(6).toList();
     for (var i = 0; i < catalogItems.length; i++) {
       final col = i % 2;
       final row = i ~/ 2;
-      final x = 148 + col * 486;
-      final y = 852 + row * 122;
-      _drawCatalogRow(ctx, x, y, 430, 92, catalogItems[i], itemImages);
+      final x = 148 + col * 470;
+      final y = 976 + row * 82;
+      _drawCatalogRow(ctx, x, y, 422, 62, catalogItems[i], itemImages);
     }
     if (items.length > 6) {
       ctx
-        ..fillStyle = '#0a84ff'
-        ..font = 'bold 26px sans-serif'
-        ..fillText('+ ${items.length - 6} more items', 148, 1238);
+        ..fillStyle = '#111111'
+        ..font = 'bold 24px sans-serif'
+        ..fillText('+ ${items.length - 6} more items available', 148, 1218);
     }
 
-    await _drawQrFooter(ctx, link, y: 1320);
+    await _drawQrFooter(ctx, link, y: 1312);
   }
 
   Future<void> _drawSingleItemCatalog({
@@ -134,64 +182,87 @@ class ShareImageService {
     required html.ImageElement? image,
   }) async {
     _paintBackground(ctx);
-    _roundedRect(ctx, 72, 72, 1056, 1456, 34);
+    _drawShadow(ctx, blur: 32, offsetY: 14, color: 'rgba(0,0,0,0.08)');
+    _roundedRect(ctx, 70, 64, 1060, 1472, 34);
     ctx
       ..fillStyle = '#ffffff'
       ..fill()
-      ..strokeStyle = '#d7e9ff'
-      ..lineWidth = 3
+      ..strokeStyle = '#d6d6d2'
+      ..lineWidth = 2
       ..stroke();
+    _clearShadow(ctx);
 
-    await _drawBrand(ctx, 108, 112, 54);
+    await _drawBrand(ctx, 108, 108, 52);
 
-    _roundedRect(ctx, 108, 214, 984, 780, 34);
     ctx
-      ..fillStyle = '#eff6ff'
+      ..fillStyle = '#8c8c88'
+      ..font = '18px sans-serif'
+      ..fillText('FEATURED BORROWABLE GEAR', 108, 222)
+      ..fillStyle = '#111111'
+      ..font = 'bold 54px sans-serif';
+    _fillWrappedText(ctx, item.title, 108, 292, 790, 60, 2);
+
+    _drawShadow(ctx, blur: 24, offsetY: 10, color: 'rgba(0,0,0,0.12)');
+    _roundedRect(ctx, 108, 386, 984, 650, 30);
+    ctx
+      ..fillStyle = '#f0f0ee'
       ..fill();
+    _clearShadow(ctx);
     if (image != null) {
-      _clipRounded(ctx, 108, 214, 984, 780, 34, () {
-        _drawImageCover(ctx, image, 108, 214, 984, 780);
+      _clipRounded(ctx, 108, 386, 984, 650, 30, () {
+        _drawImageCover(ctx, image, 108, 386, 984, 650);
       });
     } else {
-      _drawProductPlaceholder(ctx, 108, 214, 984, 780);
+      _drawProductPlaceholder(ctx, 108, 386, 984, 650);
     }
 
-    _roundedRect(ctx, 134, 780, 932, 180, 28);
+    _roundedRect(ctx, 134, 850, 932, 150, 26);
     ctx
-      ..fillStyle = 'rgba(0,0,0,0.74)'
+      ..fillStyle = 'rgba(17,17,17,0.84)'
       ..fill()
       ..fillStyle = '#ffffff'
-      ..font = 'bold 56px sans-serif';
-    _fillWrappedText(ctx, item.title, 170, 850, 850, 62, 2);
+      ..font = 'bold 38px sans-serif';
+    _fillWrappedText(ctx, item.title, 170, 918, 820, 42, 1);
     ctx
-      ..font = '28px sans-serif'
+      ..font = '24px sans-serif'
       ..fillStyle = 'rgba(255,255,255,0.84)'
-      ..fillText('Shared by $displayName', 170, 930);
+      ..fillText('Shared by $displayName', 170, 964);
 
     ctx
       ..fillStyle = '#111111'
-      ..font = 'bold 42px sans-serif'
-      ..fillText('Borrow this gear', 108, 1084)
-      ..font = '28px sans-serif'
-      ..fillStyle = '#3d3d3d'
-      ..fillText('Scan the code to open this KitHub list.', 108, 1128);
+      ..font = 'bold 34px sans-serif'
+      ..fillText('Open this KitHub listing', 108, 1132)
+      ..font = '24px sans-serif'
+      ..fillStyle = '#555552'
+      ..fillText(
+        'Scan the code to request it from someone you trust.',
+        108,
+        1172,
+      );
 
-    await _drawQrFooter(ctx, link, y: 1194);
+    await _drawQrFooter(ctx, link, y: 1274);
   }
 
   void _paintBackground(html.CanvasRenderingContext2D ctx) {
     final gradient = ctx.createLinearGradient(0, 0, 1200, 1600);
     gradient
-      ..addColorStop(0, '#f4fbff')
-      ..addColorStop(0.5, '#ffffff')
-      ..addColorStop(1, '#edf5ff');
+      ..addColorStop(0, '#fbfbfa')
+      ..addColorStop(0.52, '#f6f6f3')
+      ..addColorStop(1, '#ffffff');
     ctx
       ..fillStyle = gradient
       ..fillRect(0, 0, 1200, 1600)
-      ..fillStyle = '#0a84ff'
-      ..fillRect(0, 0, 1200, 18)
       ..fillStyle = '#111111'
-      ..fillRect(0, 18, 1200, 6);
+      ..fillRect(0, 0, 1200, 14);
+
+    ctx
+      ..fillStyle = 'rgba(17,17,17,0.035)'
+      ..beginPath()
+      ..moveTo(970, 0)
+      ..lineTo(1200, 0)
+      ..lineTo(1200, 350)
+      ..closePath()
+      ..fill();
   }
 
   Future<void> _drawBrand(
@@ -207,11 +278,6 @@ class ShareImageService {
     }
     if (word != null) {
       ctx.drawImageScaled(word, x + iconSize + 18, y + 9, 166, 40);
-    } else {
-      ctx
-        ..fillStyle = '#111111'
-        ..font = 'bold 42px sans-serif'
-        ..fillText('KitHub', x + iconSize + 18, y + 44);
     }
   }
 
@@ -240,11 +306,11 @@ class ShareImageService {
 
     ctx
       ..fillStyle = '#ffffff'
-      ..font = 'bold 32px sans-serif'
-      ..fillText('Scan to borrow on KitHub', 148, y + 60)
-      ..font = '23px sans-serif'
+      ..font = 'bold 30px sans-serif'
+      ..fillText('Scan to borrow on KitHub', 148, y + 58)
+      ..font = '22px sans-serif'
       ..fillStyle = 'rgba(255,255,255,0.78)';
-    _fillWrappedText(ctx, link, 148, y + 104, 700, 28, 1);
+    _fillWrappedText(ctx, link, 148, y + 104, 700, 26, 1);
   }
 
   void _drawPhotoTile(
@@ -256,22 +322,27 @@ class ShareImageService {
     ShareCatalogItem item,
     Map<String, html.ImageElement?> itemImages,
   ) {
-    _roundedRect(ctx, x, y, width, height, 26);
+    _drawShadow(ctx, blur: 18, offsetY: 8, color: 'rgba(0,0,0,0.08)');
+    _roundedRect(ctx, x, y, width, height, 24);
     ctx
-      ..fillStyle = '#eaf3ff'
-      ..fill();
-    final image = itemImages[item.title];
+      ..fillStyle = '#eeeeec'
+      ..fill()
+      ..strokeStyle = '#dededb'
+      ..lineWidth = 1.5
+      ..stroke();
+    _clearShadow(ctx);
+    final image = itemImages[_imageKey(item)];
     if (image != null) {
-      _clipRounded(ctx, x, y, width, height, 26, () {
+      _clipRounded(ctx, x, y, width, height, 24, () {
         _drawImageCover(ctx, image, x, y, width, height);
       });
     } else {
       _drawProductPlaceholder(ctx, x, y, width, height);
     }
 
-    _roundedRect(ctx, x + 18, y + height - 86, width - 36, 58, 16);
+    _roundedRect(ctx, x + 18, y + height - 84, width - 36, 58, 15);
     ctx
-      ..fillStyle = 'rgba(0,0,0,0.68)'
+      ..fillStyle = 'rgba(17,17,17,0.82)'
       ..fill()
       ..fillStyle = '#ffffff'
       ..font = 'bold 24px sans-serif';
@@ -295,29 +366,50 @@ class ShareImageService {
     ShareCatalogItem item,
     Map<String, html.ImageElement?> itemImages,
   ) {
-    _roundedRect(ctx, x, y, width, height, 18);
+    _roundedRect(ctx, x, y, width, height, 16);
     ctx
       ..fillStyle = '#ffffff'
       ..fill()
-      ..strokeStyle = '#e2edf9'
-      ..lineWidth = 2
+      ..strokeStyle = '#dededb'
+      ..lineWidth = 1.5
       ..stroke();
-    final image = itemImages[item.title];
-    _roundedRect(ctx, x + 14, y + 14, 64, 64, 14);
+    final image = itemImages[_imageKey(item)];
+    _roundedRect(ctx, x + 10, y + 10, 36, 36, 9);
     ctx
-      ..fillStyle = '#eaf3ff'
+      ..fillStyle = '#eeeeec'
       ..fill();
     if (image != null) {
-      _clipRounded(ctx, x + 14, y + 14, 64, 64, 14, () {
-        _drawImageCover(ctx, image, x + 14, y + 14, 64, 64);
+      _clipRounded(ctx, x + 10, y + 10, 36, 36, 9, () {
+        _drawImageCover(ctx, image, x + 10, y + 10, 36, 36);
       });
     } else {
-      _drawProductPlaceholder(ctx, x + 14, y + 14, 64, 64);
+      _drawProductPlaceholder(ctx, x + 10, y + 10, 36, 36);
     }
     ctx
       ..fillStyle = '#111111'
-      ..font = 'bold 23px sans-serif';
-    _fillWrappedText(ctx, item.title, x + 96, y + 42, width - 120, 27, 2);
+      ..font = 'bold 20px sans-serif';
+    _fillWrappedText(ctx, item.title, x + 62, y + 36, width - 82, 23, 1);
+  }
+
+  void _drawShadow(
+    html.CanvasRenderingContext2D ctx, {
+    required num blur,
+    required num offsetY,
+    required String color,
+  }) {
+    ctx
+      ..shadowColor = color
+      ..shadowBlur = blur
+      ..shadowOffsetX = 0
+      ..shadowOffsetY = offsetY;
+  }
+
+  void _clearShadow(html.CanvasRenderingContext2D ctx) {
+    ctx
+      ..shadowColor = 'rgba(0,0,0,0)'
+      ..shadowBlur = 0
+      ..shadowOffsetX = 0
+      ..shadowOffsetY = 0;
   }
 
   void _roundedRect(
@@ -386,18 +478,37 @@ class ShareImageService {
     num width,
     num height,
   ) {
+    final fontSize = math.min(width, height) * 0.12;
     ctx
-      ..fillStyle = '#eaf3ff'
+      ..fillStyle = '#ededeb'
       ..fillRect(x, y, width, height)
-      ..strokeStyle = 'rgba(10,132,255,0.18)'
-      ..lineWidth = 5
-      ..strokeRect(x + 18, y + 18, width - 36, height - 36)
-      ..fillStyle = '#0a84ff'
-      ..font = 'bold ${math.min(width, height) * 0.18}px sans-serif'
-      ..fillText('KitHub', x + width * 0.18, y + height * 0.54);
+      ..fillStyle = '#d9d9d5'
+      ..beginPath()
+      ..arc(x + width * 0.5, y + height * 0.42, fontSize, 0, math.pi * 2)
+      ..fill()
+      ..fillStyle = '#6f6f6b'
+      ..font = 'bold ${fontSize * 0.58}px sans-serif'
+      ..textAlign = 'center'
+      ..fillText('NO PHOTO', x + width * 0.5, y + height * 0.64)
+      ..textAlign = 'start';
   }
 
-  Future<html.ImageElement?> _loadImage(String src) async {
+  Future<html.ImageElement?> _loadImage(
+    String src, [
+    List<String>? objectUrls,
+  ]) async {
+    if (src.contains('firebasestorage.googleapis.com') ||
+        src.startsWith('gs://')) {
+      final storageImage = await _loadFirebaseStorageImage(src, objectUrls);
+      if (storageImage != null) {
+        return storageImage;
+      }
+      final blobImage = await _loadHttpBlobImage(src, objectUrls);
+      if (blobImage != null) {
+        return blobImage;
+      }
+    }
+
     final image = html.ImageElement()
       ..crossOrigin = 'anonymous'
       ..src = src;
@@ -407,6 +518,55 @@ class ShareImageService {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<html.ImageElement?> _loadHttpBlobImage(
+    String src,
+    List<String>? objectUrls,
+  ) async {
+    try {
+      final request = await html.HttpRequest.request(
+        src,
+        responseType: 'blob',
+      ).timeout(const Duration(seconds: 8));
+      final response = request.response;
+      if (response is! html.Blob) {
+        return null;
+      }
+      final objectUrl = html.Url.createObjectUrl(response);
+      objectUrls?.add(objectUrl);
+      final image = html.ImageElement()..src = objectUrl;
+      await image.onLoad.first.timeout(const Duration(seconds: 6));
+      return image;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<html.ImageElement?> _loadFirebaseStorageImage(
+    String src,
+    List<String>? objectUrls,
+  ) async {
+    try {
+      final data = await FirebaseStorage.instance
+          .refFromURL(src)
+          .getData(8 * 1024 * 1024);
+      if (data == null || data.isEmpty) {
+        return null;
+      }
+      final blob = html.Blob([data], 'image/jpeg');
+      final objectUrl = html.Url.createObjectUrl(blob);
+      objectUrls?.add(objectUrl);
+      final image = html.ImageElement()..src = objectUrl;
+      await image.onLoad.first.timeout(const Duration(seconds: 6));
+      return image;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _imageKey(ShareCatalogItem item) {
+    return '${item.title}\n${item.imageUrl ?? ''}';
   }
 
   void _fillWrappedText(

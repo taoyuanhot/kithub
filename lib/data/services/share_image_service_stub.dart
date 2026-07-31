@@ -10,6 +10,7 @@ class ShareImageService {
     required String displayName,
     required String link,
     required List<ShareCatalogItem> items,
+    void Function(String message)? onProgress,
   }) {
     throw UnsupportedError('Share PNG export is only wired for Web.');
   }

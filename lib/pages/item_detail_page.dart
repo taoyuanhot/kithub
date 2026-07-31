@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/cupertino.dart';
 
 import '../data/services/booking_service.dart';
+import '../data/services/group_service.dart';
 import '../data/services/image_upload_service.dart';
 import '../data/services/item_service.dart';
 import '../data/services/user_service.dart';
@@ -138,14 +139,20 @@ class ItemDetailPage extends StatelessWidget {
                       _OwnerInfoTile(
                         ownerUserId: data['owner_user_id'] as String? ?? '',
                       ),
-                      CupertinoListTile(
-                        title: const Text('Visible users'),
-                        subtitle: Text(
-                          ((data['visible_user_ids'] as List<dynamic>? ??
-                                      const [])
-                                  .cast<Object>())
-                              .join(', '),
-                        ),
+                      _VisibilityTile(
+                        ownerUserId: data['owner_user_id'] as String? ?? '',
+                        groupIds:
+                            (data['visible_group_ids'] as List<dynamic>? ??
+                                    const [])
+                                .whereType<String>()
+                                .toList(),
+                        visibleUserIds:
+                            (data['visible_user_ids'] as List<dynamic>? ??
+                                    const [])
+                                .whereType<String>()
+                                .toList(),
+                        visibilityMode:
+                            data['visibility_mode'] as String? ?? 'groups',
                       ),
                     ],
                   ),
@@ -196,6 +203,56 @@ class ItemDetailPage extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _VisibilityTile extends StatelessWidget {
+  const _VisibilityTile({
+    required this.ownerUserId,
+    required this.groupIds,
+    required this.visibleUserIds,
+    required this.visibilityMode,
+  });
+
+  final String ownerUserId;
+  final List<String> groupIds;
+  final List<String> visibleUserIds;
+  final String visibilityMode;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<String>>(
+      future: GroupService().groupNamesByIds(
+        ownerUserId: ownerUserId,
+        groupIds: groupIds,
+      ),
+      builder: (context, snapshot) {
+        final groupNames = snapshot.data ?? const <String>[];
+        final subtitle = _visibilityText(groupNames);
+        return CupertinoListTile(
+          title: const Text('Visible to'),
+          subtitle: Text(subtitle),
+        );
+      },
+    );
+  }
+
+  String _visibilityText(List<String> groupNames) {
+    if (visibilityMode == 'public') {
+      if (groupNames.isEmpty) {
+        return 'Public';
+      }
+      if (!groupNames.any((name) => name.toLowerCase() == 'public')) {
+        return ['Public', ...groupNames].join(', ');
+      }
+    }
+    if (groupNames.isNotEmpty) {
+      return groupNames.join(', ');
+    }
+    if (visibilityMode == 'private' || visibleUserIds.length <= 1) {
+      return 'Owner only';
+    }
+    return '${visibleUserIds.length} people';
   }
 }
 

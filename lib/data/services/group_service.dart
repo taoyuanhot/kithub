@@ -17,6 +17,33 @@ class GroupService {
         .snapshots();
   }
 
+  Future<List<String>> groupNamesByIds({
+    required String ownerUserId,
+    required List<String> groupIds,
+  }) async {
+    if (groupIds.isEmpty) {
+      return const [];
+    }
+
+    final uniqueIds = groupIds.toSet().toList();
+    final names = <String>[];
+    for (final groupId in uniqueIds) {
+      final doc = await _firestore
+          .collection(FirestoreCollections.groups)
+          .doc(groupId)
+          .get();
+      final data = doc.data();
+      if (data == null || data['owner_user_id'] != ownerUserId) {
+        continue;
+      }
+      final name = data['name'] as String?;
+      if (name != null && name.trim().isNotEmpty) {
+        names.add(name.trim());
+      }
+    }
+    return names;
+  }
+
   Stream<QuerySnapshot<Map<String, dynamic>>> watchGroupMembers({
     required String groupId,
     required String ownerUserId,
