@@ -2,6 +2,7 @@
 
 ## 1.0.2+3 - 2026-07-31
 
+- Fixed Market visibility so public items are readable and shown to signed-in users who are not friends with the owner.
 - Fixed in-app Kithub logo rendering for Firebase Hosting web builds by using bundled web logo assets consistently.
 - Documented the required logo asset layout and generation notes in README.
 - Refined share catalog PNG export with a cleaner black, white, and grey product-catalog layout.

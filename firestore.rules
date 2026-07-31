@@ -33,6 +33,7 @@ service cloud.firestore {
         && data.status != "deleted"
         && (
           data.owner_user_id == uid()
+          || data.visibility_mode == "public"
           || data.visibility_mode == "public_preview"
           || uid() in data.visible_user_ids
         );

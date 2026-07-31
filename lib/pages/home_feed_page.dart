@@ -58,131 +58,195 @@ class _HomeFeedPageState extends State<HomeFeedPage> {
               return const Center(child: CupertinoActivityIndicator());
             }
 
-            final query = _searchController.text.trim().toLowerCase();
-            final items =
-                snapshot.data!.docs.where((item) {
-                  final data = item.data();
-                  final haystack = [
-                    data['title'],
-                    data['description'],
-                    data['category'],
-                    data['google_product_category_path'],
-                    data['brand'],
-                    data['model'],
-                  ].whereType<String>().join(' ').toLowerCase();
-                  final queryOk =
-                      _browseMode == 'friends' && _selectedFriendId == null
-                      ? true
-                      : query.isEmpty || haystack.contains(query);
-                  final ownerId = data['owner_user_id'] as String?;
-                  final friendOk =
-                      _browseMode != 'friends' ||
-                      (_selectedFriendId != null &&
-                          ownerId == _selectedFriendId);
-                  return queryOk &&
-                      friendOk &&
-                      data['owner_user_id'] != widget.userId;
-                }).toList()..sort((a, b) {
-                  if (_sortMode == 'title') {
-                    return (a.data()['title'] as String? ?? '').compareTo(
-                      b.data()['title'] as String? ?? '',
-                    );
-                  }
-                  if (_sortMode == 'distance') {
-                    final aDistance =
-                        (a.data()['distance_hint'] as num?) ?? 999999;
-                    final bDistance =
-                        (b.data()['distance_hint'] as num?) ?? 999999;
-                    return aDistance.compareTo(bDistance);
-                  }
-                  final aTime = a.data()['updated_at'];
-                  final bTime = b.data()['updated_at'];
-                  if (aTime is Timestamp && bTime is Timestamp) {
-                    return bTime.compareTo(aTime);
-                  }
-                  return 0;
-                });
-            return WebPageContainer(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 20),
-                children: [
-                  _FeedControls(
-                    searchController: _searchController,
-                    sortMode: _sortMode,
-                    browseMode: _browseMode,
-                    selectedFriendId: _selectedFriendId,
-                    onChanged: () => setState(() {}),
-                    onBrowseModeChanged: (value) {
-                      setState(() {
-                        _browseMode = value;
-                        _selectedFriendId = null;
-                        _searchController.clear();
-                      });
-                    },
-                    onSortChanged: (value) {
-                      setState(() => _sortMode = value);
-                    },
-                  ),
-                  if (_browseMode == 'friends' &&
-                      _selectedFriendId == null) ...[
-                    const SizedBox(height: 10),
-                    _FriendListBrowser(
-                      userId: widget.userId,
-                      query: query,
-                      onSelected: (friendId) {
-                        setState(() {
-                          _selectedFriendId = friendId;
-                          _searchController.clear();
-                        });
-                      },
-                    ),
-                  ] else if (_browseMode == 'friends' &&
-                      _selectedFriendId != null) ...[
-                    const SizedBox(height: 10),
-                    _SelectedFriendHeader(
-                      friendId: _selectedFriendId!,
-                      onBack: () {
-                        setState(() {
-                          _selectedFriendId = null;
-                          _searchController.clear();
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                  ] else
-                    const SizedBox(height: 12),
-                  if (_browseMode == 'friends' && _selectedFriendId == null)
-                    const SizedBox.shrink()
-                  else if (items.isEmpty)
-                    _InlineStateMessage(
-                      icon: CupertinoIcons.cube_box,
-                      title: query.isEmpty ? 'No gear yet' : 'No matching gear',
-                      message: query.isEmpty
-                          ? 'Items shared by friends or public groups will appear here.'
-                          : 'Change search to see more gear.',
-                    )
-                  else
-                    for (final item in items) ...[
-                      _ItemRow(
-                        data: item.data(),
-                        onTap: () {
-                          Navigator.of(context).push(
-                            CupertinoPageRoute<void>(
-                              builder: (_) => ItemDetailPage(
-                                itemId: item.id,
-                                userId: widget.userId,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                ],
-              ),
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: ItemService().watchPublicItems(),
+              builder: (context, publicSnapshot) {
+                if (publicSnapshot.hasError) {
+                  return _StateMessage(
+                    icon: CupertinoIcons.exclamationmark_triangle,
+                    title: 'Could not load public items',
+                    message: publicSnapshot.error.toString(),
+                  );
+                }
+
+                if (!publicSnapshot.hasData) {
+                  return const Center(child: CupertinoActivityIndicator());
+                }
+
+                return _MarketContent(
+                  userId: widget.userId,
+                  visibleItems: snapshot.data!.docs,
+                  publicItems: publicSnapshot.data!.docs,
+                  searchController: _searchController,
+                  sortMode: _sortMode,
+                  browseMode: _browseMode,
+                  selectedFriendId: _selectedFriendId,
+                  onChanged: () => setState(() {}),
+                  onBrowseModeChanged: (value) {
+                    setState(() {
+                      _browseMode = value;
+                      _selectedFriendId = null;
+                      _searchController.clear();
+                    });
+                  },
+                  onSortChanged: (value) {
+                    setState(() => _sortMode = value);
+                  },
+                  onFriendSelected: (friendId) {
+                    setState(() {
+                      _selectedFriendId = friendId;
+                      _searchController.clear();
+                    });
+                  },
+                  onFriendBack: () {
+                    setState(() {
+                      _selectedFriendId = null;
+                      _searchController.clear();
+                    });
+                  },
+                );
+              },
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _MarketContent extends StatelessWidget {
+  const _MarketContent({
+    required this.userId,
+    required this.visibleItems,
+    required this.publicItems,
+    required this.searchController,
+    required this.sortMode,
+    required this.browseMode,
+    required this.selectedFriendId,
+    required this.onChanged,
+    required this.onBrowseModeChanged,
+    required this.onSortChanged,
+    required this.onFriendSelected,
+    required this.onFriendBack,
+  });
+
+  final String userId;
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> visibleItems;
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> publicItems;
+  final TextEditingController searchController;
+  final String sortMode;
+  final String browseMode;
+  final String? selectedFriendId;
+  final VoidCallback onChanged;
+  final ValueChanged<String> onBrowseModeChanged;
+  final ValueChanged<String> onSortChanged;
+  final ValueChanged<String> onFriendSelected;
+  final VoidCallback onFriendBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final allDocs = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    for (final item in visibleItems) {
+      allDocs[item.id] = item;
+    }
+    for (final item in publicItems) {
+      allDocs[item.id] = item;
+    }
+
+    final query = searchController.text.trim().toLowerCase();
+    final items =
+        allDocs.values.where((item) {
+          final data = item.data();
+          final haystack = [
+            data['title'],
+            data['description'],
+            data['category'],
+            data['google_product_category_path'],
+            data['brand'],
+            data['model'],
+          ].whereType<String>().join(' ').toLowerCase();
+          final queryOk = browseMode == 'friends' && selectedFriendId == null
+              ? true
+              : query.isEmpty || haystack.contains(query);
+          final ownerId = data['owner_user_id'] as String?;
+          final friendOk =
+              browseMode != 'friends' ||
+              (selectedFriendId != null && ownerId == selectedFriendId);
+          return queryOk && friendOk && data['owner_user_id'] != userId;
+        }).toList()..sort((a, b) {
+          if (sortMode == 'title') {
+            return (a.data()['title'] as String? ?? '').compareTo(
+              b.data()['title'] as String? ?? '',
+            );
+          }
+          if (sortMode == 'distance') {
+            final aDistance = (a.data()['distance_hint'] as num?) ?? 999999;
+            final bDistance = (b.data()['distance_hint'] as num?) ?? 999999;
+            return aDistance.compareTo(bDistance);
+          }
+          final aTime = a.data()['updated_at'];
+          final bTime = b.data()['updated_at'];
+          if (aTime is Timestamp && bTime is Timestamp) {
+            return bTime.compareTo(aTime);
+          }
+          return 0;
+        });
+
+    return WebPageContainer(
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 20),
+        children: [
+          _FeedControls(
+            searchController: searchController,
+            sortMode: sortMode,
+            browseMode: browseMode,
+            selectedFriendId: selectedFriendId,
+            onChanged: onChanged,
+            onBrowseModeChanged: onBrowseModeChanged,
+            onSortChanged: onSortChanged,
+          ),
+          if (browseMode == 'friends' && selectedFriendId == null) ...[
+            const SizedBox(height: 10),
+            _FriendListBrowser(
+              userId: userId,
+              query: query,
+              onSelected: onFriendSelected,
+            ),
+          ] else if (browseMode == 'friends' && selectedFriendId != null) ...[
+            const SizedBox(height: 10),
+            _SelectedFriendHeader(
+              friendId: selectedFriendId!,
+              onBack: onFriendBack,
+            ),
+            const SizedBox(height: 12),
+          ] else
+            const SizedBox(height: 12),
+          if (browseMode == 'friends' && selectedFriendId == null)
+            const SizedBox.shrink()
+          else if (items.isEmpty)
+            _InlineStateMessage(
+              icon: CupertinoIcons.cube_box,
+              title: query.isEmpty ? 'No gear yet' : 'No matching gear',
+              message: query.isEmpty
+                  ? 'Items shared by friends or public groups will appear here.'
+                  : 'Change search to see more gear.',
+            )
+          else
+            for (final item in items) ...[
+              _ItemRow(
+                data: item.data(),
+                onTap: () {
+                  Navigator.of(context).push(
+                    CupertinoPageRoute<void>(
+                      builder: (_) =>
+                          ItemDetailPage(itemId: item.id, userId: userId),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
+            ],
+        ],
       ),
     );
   }
