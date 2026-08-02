@@ -1,6 +1,5 @@
 import 'package:flutter/cupertino.dart';
 
-import '../app/app_version.dart';
 import '../pages/report_issue_page.dart';
 
 class ReportIssueButton extends StatelessWidget {
@@ -34,12 +33,12 @@ class ReportIssueButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(CupertinoIcons.exclamationmark_bubble),
-          SizedBox(width: 4),
+          SizedBox(width: 6),
           Text(
-            AppVersion.label,
+            'Report Issues',
             style: TextStyle(
               inherit: false,
-              fontSize: 11,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               letterSpacing: 0,
               color: CupertinoColors.activeBlue,

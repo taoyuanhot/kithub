@@ -2,7 +2,7 @@
 
 Kithub is a Flutter + Firebase app for lending and borrowing everyday gear with trusted people.
 
-Current version: `1.0.2+3`
+Current version: `1.0.3+4`
 
 ## Current scope
 

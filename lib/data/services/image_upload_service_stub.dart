@@ -36,6 +36,14 @@ class ImageUploadService {
     throw UnsupportedError('Local image upload is only wired for Web.');
   }
 
+  Future<UploadedImage> uploadReportAttachment({
+    required LocalImage image,
+    required String reporterUserId,
+    required String reportId,
+  }) {
+    throw UnsupportedError('Local image upload is only wired for Web.');
+  }
+
   Future<UploadedImage?> pickAndUploadItemImage({
     required String ownerUserId,
     required String itemId,

@@ -3,12 +3,14 @@ import 'package:flutter/cupertino.dart';
 
 import '../data/services/address_service.dart';
 import '../data/services/group_service.dart';
+import '../data/services/image_upload_service.dart';
 import '../data/services/item_service.dart';
 import '../widgets/address_selector.dart';
 import '../widgets/brand.dart';
 import '../widgets/booking_availability.dart';
 import '../widgets/date_range_calendar.dart';
 import '../widgets/group_selector.dart';
+import '../widgets/item_thumbnail.dart';
 import '../widgets/kithub_ui.dart';
 import '../widgets/kithub_text_area.dart';
 import '../widgets/product_taxonomy_picker.dart';
@@ -265,6 +267,11 @@ class _EditItemPageState extends State<EditItemPage> {
                           });
                         },
                       ),
+                      _EditableImagesSection(
+                        itemId: widget.itemId,
+                        ownerUserId: widget.userId,
+                        itemService: _itemService,
+                      ),
                       GroupSelector(
                         groups: groups,
                         selectedGroupIds: _selectedGroupIds,
@@ -319,6 +326,145 @@ class _EditItemPageState extends State<EditItemPage> {
       return 'camping';
     }
     return 'other';
+  }
+}
+
+class _EditableImagesSection extends StatefulWidget {
+  const _EditableImagesSection({
+    required this.itemId,
+    required this.ownerUserId,
+    required this.itemService,
+  });
+
+  final String itemId;
+  final String ownerUserId;
+  final ItemService itemService;
+
+  @override
+  State<_EditableImagesSection> createState() => _EditableImagesSectionState();
+}
+
+class _EditableImagesSectionState extends State<_EditableImagesSection> {
+  final _uploadService = ImageUploadService();
+
+  bool _isUploading = false;
+  String? _message;
+
+  Future<void> _uploadImages({required bool hasExistingImages}) async {
+    setState(() {
+      _isUploading = true;
+      _message = null;
+    });
+    try {
+      final images = await _uploadService.pickLocalImages();
+      if (images.isEmpty) {
+        return;
+      }
+
+      final baseSortOrder = DateTime.now().millisecondsSinceEpoch;
+      for (var index = 0; index < images.length; index += 1) {
+        final uploaded = await _uploadService.uploadItemImage(
+          image: images[index],
+          ownerUserId: widget.ownerUserId,
+          itemId: widget.itemId,
+        );
+        await widget.itemService.addItemImage(
+          itemId: widget.itemId,
+          ownerUserId: widget.ownerUserId,
+          imageUrl: uploaded.url,
+          storagePath: uploaded.storagePath,
+          isCover: !hasExistingImages && index == 0,
+          sortOrder: baseSortOrder + index,
+        );
+      }
+
+      setState(() => _message = '${images.length} image(s) uploaded.');
+    } catch (error) {
+      setState(() => _message = '$error');
+    } finally {
+      if (mounted) {
+        setState(() => _isUploading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: widget.itemService.watchItemImages(widget.itemId),
+      builder: (context, snapshot) {
+        final images =
+            <QueryDocumentSnapshot<Map<String, dynamic>>>[
+              ...(snapshot.data?.docs ??
+                  const <QueryDocumentSnapshot<Map<String, dynamic>>>[]),
+            ]..sort((a, b) {
+              final aOrder = a.data()['sort_order'];
+              final bOrder = b.data()['sort_order'];
+              if (aOrder is num && bOrder is num) {
+                return aOrder.compareTo(bOrder);
+              }
+              return 0;
+            });
+
+        return CupertinoListSection.insetGrouped(
+          margin: KithubUi.sectionMargin,
+          backgroundColor: CupertinoColors.transparent,
+          decoration: KithubUi.sectionDecoration(context),
+          header: Text('Photos', style: KithubUi.titleStyle(context)),
+          footer: const Text('You can upload one or more photos at once.'),
+          children: [
+            CupertinoListTile(
+              leading: _isUploading
+                  ? const CupertinoActivityIndicator()
+                  : const Icon(CupertinoIcons.cloud_upload),
+              title: Text(
+                _isUploading ? 'Uploading images...' : 'Upload Local Images',
+              ),
+              subtitle: const Text('Select one or more compressed photos'),
+              onTap: _isUploading
+                  ? null
+                  : () => _uploadImages(hasExistingImages: images.isNotEmpty),
+            ),
+            if (_message != null)
+              CupertinoListTile(
+                leading: Icon(
+                  _message!.contains('uploaded')
+                      ? CupertinoIcons.check_mark_circled
+                      : CupertinoIcons.exclamationmark_triangle,
+                ),
+                title: Text(_message!),
+              ),
+            if (snapshot.hasError)
+              CupertinoListTile(
+                title: const Text('Could not load images'),
+                subtitle: Text('${snapshot.error}'),
+              ),
+            if (!snapshot.hasData)
+              const CupertinoListTile(title: Text('Loading images...')),
+            if (snapshot.hasData && images.isEmpty)
+              const CupertinoListTile(title: Text('No photos yet')),
+            for (final image in images)
+              CupertinoListTile(
+                leading: ItemThumbnail(
+                  imageUrl: image.data()['image_url'] as String?,
+                  size: 44,
+                ),
+                title: Text(
+                  image.data()['is_cover'] == true
+                      ? 'Cover image'
+                      : 'Item image',
+                ),
+                subtitle: Text(image.id),
+                trailing: CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: () => widget.itemService.deleteItemImage(image.id),
+                  child: const Icon(CupertinoIcons.delete),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 }
 

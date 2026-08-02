@@ -55,12 +55,7 @@ class _LoginPageState extends State<LoginPage> {
       );
     } on FirebaseAuthException catch (error) {
       setState(() {
-        _errorMessage = [
-          'Firebase Auth failed: ${error.code}',
-          if (error.message != null && error.message!.isNotEmpty)
-            error.message!,
-          providerHelp,
-        ].join('\n');
+        _errorMessage = _authFailureMessage(error, providerHelp);
       });
     } catch (error) {
       setState(() {
@@ -73,6 +68,25 @@ class _LoginPageState extends State<LoginPage> {
         });
       }
     }
+  }
+
+  String _authFailureMessage(FirebaseAuthException error, String providerHelp) {
+    final message = error.message ?? '';
+    final lowerMessage = message.toLowerCase();
+    if (lowerMessage.contains('missing initial state') ||
+        lowerMessage.contains('sessionstorage') ||
+        lowerMessage.contains('storage-partitioned')) {
+      return [
+        'Mobile browser sign-in state was blocked.',
+        'Reload this page and sign in again. If it still fails, open Kithub directly in Safari or Chrome instead of an in-app browser.',
+      ].join('\n');
+    }
+
+    return [
+      'Firebase Auth failed: ${error.code}',
+      if (message.isNotEmpty) message,
+      providerHelp,
+    ].join('\n');
   }
 
   @override

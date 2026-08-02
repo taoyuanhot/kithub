@@ -26,6 +26,13 @@ service firebase.storage {
         && isImage();
     }
 
+    match /report_attachments/{reporterUserId}/{reportId}/{imageName} {
+      allow read: if signedIn() && request.auth.uid == reporterUserId;
+      allow write: if signedIn()
+        && request.auth.uid == reporterUserId
+        && isImage();
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

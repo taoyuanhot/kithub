@@ -9,10 +9,15 @@ class ReportIssueService {
 
   final FirebaseFirestore _firestore;
 
+  String newReportId() =>
+      _firestore.collection(FirestoreCollections.reportIssues).doc().id;
+
   Future<String> createReport({
     required String userId,
     required String pageName,
     required String description,
+    String? reportId,
+    List<Map<String, dynamic>> attachments = const [],
     Map<String, dynamic>? contextData,
   }) async {
     final text = description.trim();
@@ -28,7 +33,9 @@ class ReportIssueService {
         .collection(FirestoreCollections.userProfiles)
         .doc(userId)
         .get();
-    final ref = _firestore.collection(FirestoreCollections.reportIssues).doc();
+    final ref = _firestore
+        .collection(FirestoreCollections.reportIssues)
+        .doc(reportId);
 
     await ref.set({
       'id': ref.id,
@@ -36,10 +43,13 @@ class ReportIssueService {
       'page_name': pageName,
       'app_version': AppVersion.toMap(),
       'description': text,
+      'attachments': attachments,
       'context_data': contextData ?? const {},
       'user_data': user.data() ?? const {},
       'user_profile_data': profile.data() ?? const {},
       'status': 'open',
+      'isReplied': false,
+      'isFixed': false,
       'created_at': FieldValue.serverTimestamp(),
       'updated_at': FieldValue.serverTimestamp(),
       'deleted_at': null,

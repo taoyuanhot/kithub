@@ -51,7 +51,7 @@ class DefaultFirebaseOptions {
     appId: '1:225986107603:web:ec169d0cc807c5d4185c26',
     messagingSenderId: '225986107603',
     projectId: 'kithub-69439',
-    authDomain: 'kithub-69439.firebaseapp.com',
+    authDomain: 'kithub-69439.web.app',
     storageBucket: 'kithub-69439.firebasestorage.app',
     measurementId: 'G-QYZ6Q4GD1H',
   );

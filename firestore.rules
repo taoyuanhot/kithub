@@ -130,7 +130,8 @@ service cloud.firestore {
       allow create, update: if signedIn()
         && isItemOwner(request.resource.data.item_id)
         && request.resource.data.owner_user_id == uid();
-      allow delete: if false;
+      allow delete: if signedIn()
+        && isItemOwner(resource.data.item_id);
     }
 
     match /item_visibility_groups/{visibilityId} {
@@ -215,6 +216,15 @@ service cloud.firestore {
         && request.resource.data.user_id == resource.data.user_id
         && request.resource.data.review_id == resource.data.review_id;
       allow delete: if false;
+    }
+
+    match /report_issues/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.id == reportId
+        && request.resource.data.reporter_user_id == uid()
+        && request.resource.data.status == "open"
+        && request.resource.data.deleted_at == null;
+      allow read, update, delete: if false;
     }
   }
 }

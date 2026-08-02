@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3+4 - 2026-08-02
+
+- Added report issue attachment support with multi-photo selection and Firebase Storage uploads.
+- Added `isReplied` and `isFixed` flags to new `report_issues` documents, both defaulting to `false`.
+- Bumped the visible web version to `v1.0.3+4`.
+
 ## 1.0.2+3 - 2026-07-31
 
 - Fixed Market visibility so public items are readable and shown to signed-in users who are not friends with the owner.

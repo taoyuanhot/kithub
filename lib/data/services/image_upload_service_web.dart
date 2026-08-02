@@ -73,6 +73,17 @@ class ImageUploadService {
     return _uploadCompressed(file: image.file, storagePath: storagePath);
   }
 
+  Future<UploadedImage> uploadReportAttachment({
+    required LocalImage image,
+    required String reporterUserId,
+    required String reportId,
+  }) {
+    final imageId = DateTime.now().microsecondsSinceEpoch.toString();
+    final storagePath =
+        'report_attachments/$reporterUserId/$reportId/$imageId.jpg';
+    return _uploadCompressed(file: image.file, storagePath: storagePath);
+  }
+
   Future<UploadedImage?> pickAndUploadItemImage({
     required String ownerUserId,
     required String itemId,
