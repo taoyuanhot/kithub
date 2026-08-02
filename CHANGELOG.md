@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5+6 - 2026-08-02
+
+- Changed email notifications to use event-specific recipients instead of the support mailbox by default.
+- Added email queueing for friend requests, accepted friend requests, and rejected bookings.
+- Changed issue report email queueing to send a receipt back to the reporter.
+- Updated Firestore mail rules and README documentation for the recipient-based email events.
+
 ## 1.0.4+5 - 2026-08-02
 
 - Added Firebase Trigger Email extension support through a `mail` Firestore queue.

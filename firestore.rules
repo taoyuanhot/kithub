@@ -226,8 +226,11 @@ service cloud.firestore {
         && request.resource.data.message.text is string
         && request.resource.data.kithub.sender_user_id == uid()
         && request.resource.data.kithub.event_type in [
+          "friend_request",
+          "friend_accepted",
           "booking_request",
           "booking_approved",
+          "booking_rejected",
           "report_issue"
         ]
         && request.resource.data.created_at == request.time;

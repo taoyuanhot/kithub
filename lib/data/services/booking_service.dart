@@ -319,7 +319,7 @@ class BookingService {
         },
       );
 
-      if (status == 'approved') {
+      if (status == 'approved' || status == 'rejected') {
         try {
           final owner = await _firestore
               .collection(FirestoreCollections.userProfiles)
@@ -330,15 +330,28 @@ class BookingService {
           final startTime = (data['start_time'] as Timestamp?)?.toDate();
           final endTime = (data['end_time'] as Timestamp?)?.toDate();
           if (startTime != null && endTime != null) {
-            await EmailService(firestore: _firestore).queueBookingApprovedEmail(
-              senderUserId: ownerUserId,
-              borrowerUserId: borrowerUserId,
-              ownerName: ownerName,
-              itemTitle: itemTitle,
-              startTime: startTime,
-              endTime: endTime,
-              bookingId: bookingId,
-            );
+            final emailService = EmailService(firestore: _firestore);
+            if (status == 'approved') {
+              await emailService.queueBookingApprovedEmail(
+                senderUserId: ownerUserId,
+                borrowerUserId: borrowerUserId,
+                ownerName: ownerName,
+                itemTitle: itemTitle,
+                startTime: startTime,
+                endTime: endTime,
+                bookingId: bookingId,
+              );
+            } else {
+              await emailService.queueBookingRejectedEmail(
+                senderUserId: ownerUserId,
+                borrowerUserId: borrowerUserId,
+                ownerName: ownerName,
+                itemTitle: itemTitle,
+                startTime: startTime,
+                endTime: endTime,
+                bookingId: bookingId,
+              );
+            }
           }
         } catch (_) {
           // Email is best-effort. The status update itself should still succeed.

@@ -65,9 +65,12 @@ Install the extension from Firebase Console and configure:
 
 The app writes mail documents for:
 
+- New friend requests, sent to the addressee
+- Accepted friend requests, sent to the original requester
 - New borrow requests, sent to the item owner
 - Approved bookings, sent to the borrower
-- New issue reports, sent to the support mailbox
+- Rejected bookings, sent to the borrower
+- New issue reports, sent back to the reporter as a receipt
 
 Email queueing is best-effort. If the extension or SMTP provider is not configured yet, the app still completes the booking or report flow.
 

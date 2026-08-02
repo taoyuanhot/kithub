@@ -9,7 +9,63 @@ class EmailService {
 
   final FirebaseFirestore _firestore;
 
-  static const supportEmail = 'utuxlabs@gmail.com';
+  Future<void> queueFriendRequestEmail({
+    required String senderUserId,
+    required String addresseeUserId,
+    required String requesterName,
+  }) async {
+    final addressee = await _userProfile(addresseeUserId);
+    final addresseeEmail = _email(addressee);
+    if (addresseeEmail == null) {
+      return;
+    }
+
+    await _queueEmail(
+      to: addresseeEmail,
+      senderUserId: senderUserId,
+      eventType: 'friend_request',
+      subject: '$requesterName sent you a Kithub friend request',
+      text: [
+        '$requesterName wants to add you as a trusted friend on Kithub.',
+        '',
+        'Open Kithub to accept or reject this request.',
+      ].join('\n'),
+      context: {
+        'requester_user_id': senderUserId,
+        'addressee_user_id': addresseeUserId,
+        'requester_name': requesterName,
+      },
+    );
+  }
+
+  Future<void> queueFriendAcceptedEmail({
+    required String senderUserId,
+    required String requesterUserId,
+    required String accepterName,
+  }) async {
+    final requester = await _userProfile(requesterUserId);
+    final requesterEmail = _email(requester);
+    if (requesterEmail == null) {
+      return;
+    }
+
+    await _queueEmail(
+      to: requesterEmail,
+      senderUserId: senderUserId,
+      eventType: 'friend_accepted',
+      subject: '$accepterName accepted your Kithub friend request',
+      text: [
+        '$accepterName accepted your friend request.',
+        '',
+        'Open Kithub to manage groups and shared gear.',
+      ].join('\n'),
+      context: {
+        'requester_user_id': requesterUserId,
+        'accepter_user_id': senderUserId,
+        'accepter_name': accepterName,
+      },
+    );
+  }
 
   Future<void> queueBookingRequestEmail({
     required String senderUserId,
@@ -84,6 +140,41 @@ class EmailService {
     );
   }
 
+  Future<void> queueBookingRejectedEmail({
+    required String senderUserId,
+    required String borrowerUserId,
+    required String ownerName,
+    required String itemTitle,
+    required DateTime startTime,
+    required DateTime endTime,
+    required String bookingId,
+  }) async {
+    final borrower = await _userProfile(borrowerUserId);
+    final borrowerEmail = _email(borrower);
+    if (borrowerEmail == null) {
+      return;
+    }
+
+    await _queueEmail(
+      to: borrowerEmail,
+      senderUserId: senderUserId,
+      eventType: 'booking_rejected',
+      subject: 'Your Kithub booking was rejected',
+      text: [
+        '$ownerName rejected your request for "$itemTitle".',
+        'Dates: ${_dateOnly(startTime)} to ${_dateOnly(endTime)}',
+        '',
+        'Open Kithub to review the booking or choose another item.',
+      ].join('\n'),
+      context: {
+        'booking_id': bookingId,
+        'item_title': itemTitle,
+        'borrower_user_id': borrowerUserId,
+        'owner_name': ownerName,
+      },
+    );
+  }
+
   Future<void> queueReportIssueEmail({
     required String reporterUserId,
     required String reporterName,
@@ -93,19 +184,26 @@ class EmailService {
     required String description,
     int attachmentCount = 0,
   }) {
+    final to = reporterEmail.trim();
+    if (to.isEmpty || to == 'No email') {
+      return Future.value();
+    }
+
     return _queueEmail(
-      to: supportEmail,
+      to: to,
       senderUserId: reporterUserId,
       eventType: 'report_issue',
-      subject: 'Kithub report issue: $pageName',
+      subject: 'We received your Kithub report',
       text: [
-        'Reporter: $reporterName <$reporterEmail>',
-        'User ID: $reporterUserId',
+        'Hi $reporterName,',
+        '',
+        'We received your report and saved it for review.',
         'Page: $pageName',
         'Version: ${AppVersion.label}',
         'Report ID: $reportId',
         'Attachments: $attachmentCount',
         '',
+        'Your message:',
         description.trim(),
       ].join('\n'),
       context: {
