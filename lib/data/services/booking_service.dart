@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../firestore_collections.dart';
+import 'email_service.dart';
 import 'notice_service.dart';
 
 class BookingService {
@@ -115,6 +116,21 @@ class BookingService {
         'end_time': Timestamp.fromDate(endTime),
       },
     );
+
+    try {
+      await EmailService(firestore: _firestore).queueBookingRequestEmail(
+        senderUserId: borrowerUserId,
+        ownerUserId: ownerUserId,
+        borrowerName: borrowerName,
+        itemTitle: itemTitle,
+        startTime: startTime,
+        endTime: endTime,
+        bookingId: bookingRef.id,
+        requestMessage: requestMessage,
+      );
+    } catch (_) {
+      // Email is best-effort. The booking request itself should still succeed.
+    }
 
     return bookingRef.id;
   }
@@ -302,6 +318,32 @@ class BookingService {
           'item_title': itemTitle,
         },
       );
+
+      if (status == 'approved') {
+        try {
+          final owner = await _firestore
+              .collection(FirestoreCollections.userProfiles)
+              .doc(ownerUserId)
+              .get();
+          final ownerName =
+              owner.data()?['display_name'] as String? ?? 'The owner';
+          final startTime = (data['start_time'] as Timestamp?)?.toDate();
+          final endTime = (data['end_time'] as Timestamp?)?.toDate();
+          if (startTime != null && endTime != null) {
+            await EmailService(firestore: _firestore).queueBookingApprovedEmail(
+              senderUserId: ownerUserId,
+              borrowerUserId: borrowerUserId,
+              ownerName: ownerName,
+              itemTitle: itemTitle,
+              startTime: startTime,
+              endTime: endTime,
+              bookingId: bookingId,
+            );
+          }
+        } catch (_) {
+          // Email is best-effort. The status update itself should still succeed.
+        }
+      }
     }
   }
 }

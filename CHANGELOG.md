@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.4+5 - 2026-08-02
+
+- Added Firebase Trigger Email extension support through a `mail` Firestore queue.
+- Queued email notifications for borrow requests, booking approvals, and submitted issue reports.
+- Added client-side Firestore rules for creating allowed Kithub email queue documents.
+- Documented the Firebase Email Extension setup in README.
+
 ## 1.0.3+4 - 2026-08-02
 
 - Added report issue attachment support with multi-photo selection and Firebase Storage uploads.

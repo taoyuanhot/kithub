@@ -218,6 +218,22 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /mail/{mailId} {
+      allow create: if signedIn()
+        && request.resource.data.to is list
+        && request.resource.data.to.size() >= 1
+        && request.resource.data.message.subject is string
+        && request.resource.data.message.text is string
+        && request.resource.data.kithub.sender_user_id == uid()
+        && request.resource.data.kithub.event_type in [
+          "booking_request",
+          "booking_approved",
+          "report_issue"
+        ]
+        && request.resource.data.created_at == request.time;
+      allow read, update, delete: if false;
+    }
+
     match /report_issues/{reportId} {
       allow create: if signedIn()
         && request.resource.data.id == reportId

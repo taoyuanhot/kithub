@@ -9,6 +9,7 @@ class FirestoreCollections {
   static const groupMembers = 'group_members';
   static const friendships = 'friendships';
   static const notices = 'notices';
+  static const mail = 'mail';
   static const items = 'items';
   static const itemImages = 'item_images';
   static const itemVisibilityGroups = 'item_visibility_groups';

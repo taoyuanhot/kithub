@@ -2,7 +2,7 @@
 
 Kithub is a Flutter + Firebase app for lending and borrowing everyday gear with trusted people.
 
-Current version: `1.0.3+4`
+Current version: `1.0.4+5`
 
 ## Current scope
 
@@ -52,6 +52,24 @@ Firebase app configuration is included for the current project. Before productio
 ```sh
 firebase deploy --only firestore:rules,firestore:indexes,storage
 ```
+
+## Email Notifications
+
+Kithub queues email through the official Firebase Extension **Trigger Email from Firestore**.
+
+Install the extension from Firebase Console and configure:
+
+- Collection: `mail`
+- SMTP provider: your chosen email provider
+- Sender address: the address you want users to see
+
+The app writes mail documents for:
+
+- New borrow requests, sent to the item owner
+- Approved bookings, sent to the borrower
+- New issue reports, sent to the support mailbox
+
+Email queueing is best-effort. If the extension or SMTP provider is not configured yet, the app still completes the booking or report flow.
 
 ## Notes
 
