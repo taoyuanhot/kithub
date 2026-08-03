@@ -79,6 +79,55 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /friendships/{friendshipId} {
+      function validFriendshipData(data) {
+        return data.id == friendshipId
+          && data.user_ids is list
+          && data.user_ids.size() == 2
+          && data.requester_user_id is string
+          && data.addressee_user_id is string
+          && data.requester_user_id != data.addressee_user_id
+          && data.requester_user_id in data.user_ids
+          && data.addressee_user_id in data.user_ids;
+      }
+
+      allow get: if signedIn()
+        && (
+          !exists(/databases/$(database)/documents/friendships/$(friendshipId))
+          || uid() in resource.data.user_ids
+        );
+      allow list: if signedIn()
+        && uid() in resource.data.user_ids;
+      allow create: if signedIn()
+        && validFriendshipData(request.resource.data)
+        && request.resource.data.requester_user_id == uid()
+        && request.resource.data.status == "pending"
+        && request.resource.data.deleted_at == null;
+      allow update: if signedIn()
+        && uid() in resource.data.user_ids
+        && validFriendshipData(request.resource.data)
+        && request.resource.data.user_ids == resource.data.user_ids
+        && request.resource.data.requester_user_id == resource.data.requester_user_id
+        && request.resource.data.addressee_user_id == resource.data.addressee_user_id
+        && (
+          (
+            resource.data.status == "pending"
+            && resource.data.addressee_user_id == uid()
+            && request.resource.data.status in ["active", "rejected"]
+          )
+          || (
+            resource.data.status == "active"
+            && request.resource.data.status == "removed"
+          )
+          || (
+            resource.data.status in ["rejected", "removed"]
+            && resource.data.requester_user_id == uid()
+            && request.resource.data.status == "pending"
+          )
+        );
+      allow delete: if false;
+    }
+
     match /groups/{groupId} {
       allow read: if signedIn()
         && (resource.data.owner_user_id == uid() || isActiveGroupMember(groupId, uid()));
@@ -216,25 +265,6 @@ service cloud.firestore {
         && request.resource.data.user_id == resource.data.user_id
         && request.resource.data.review_id == resource.data.review_id;
       allow delete: if false;
-    }
-
-    match /mail/{mailId} {
-      allow create: if signedIn()
-        && request.resource.data.to is list
-        && request.resource.data.to.size() >= 1
-        && request.resource.data.message.subject is string
-        && request.resource.data.message.text is string
-        && request.resource.data.kithub.sender_user_id == uid()
-        && request.resource.data.kithub.event_type in [
-          "friend_request",
-          "friend_accepted",
-          "booking_request",
-          "booking_approved",
-          "booking_rejected",
-          "report_issue"
-        ]
-        && request.resource.data.created_at == request.time;
-      allow read, update, delete: if false;
     }
 
     match /report_issues/{reportId} {

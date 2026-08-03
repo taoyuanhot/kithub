@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../app/app_version.dart';
 import '../firestore_collections.dart';
-import 'email_service.dart';
 
 class ReportIssueService {
   ReportIssueService({FirebaseFirestore? firestore})
@@ -55,24 +54,6 @@ class ReportIssueService {
       'updated_at': FieldValue.serverTimestamp(),
       'deleted_at': null,
     });
-
-    final profileData = profile.data();
-    final reporterName =
-        profileData?['display_name'] as String? ?? 'Kithub user';
-    final reporterEmail = profileData?['email'] as String? ?? 'No email';
-    try {
-      await EmailService(firestore: _firestore).queueReportIssueEmail(
-        reporterUserId: userId,
-        reporterName: reporterName,
-        reporterEmail: reporterEmail,
-        pageName: pageName,
-        reportId: ref.id,
-        description: text,
-        attachmentCount: attachments.length,
-      );
-    } catch (_) {
-      // Report creation must not depend on email delivery configuration.
-    }
 
     return ref.id;
   }

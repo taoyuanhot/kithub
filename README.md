@@ -2,7 +2,7 @@
 
 Kithub is a Flutter + Firebase app for lending and borrowing everyday gear with trusted people.
 
-Current version: `1.0.4+5`
+Current version: `1.0.5+6`
 
 ## Current scope
 
@@ -55,24 +55,16 @@ firebase deploy --only firestore:rules,firestore:indexes,storage
 
 ## Email Notifications
 
-Kithub queues email through the official Firebase Extension **Trigger Email from Firestore**.
+Email notifications are currently frozen.
 
-Install the extension from Firebase Console and configure:
+Kithub does not own a verified sender domain yet, so Cloud Functions for Firebase
+2nd gen email triggers are not exported and `firebase.json` does not include a
+Functions deployment target. The Flutter app should continue to use normal
+Firestore documents for friendships, bookings, notices, and reports without
+attempting to write email queues.
 
-- Collection: `mail`
-- SMTP provider: your chosen email provider
-- Sender address: the address you want users to see
-
-The app writes mail documents for:
-
-- New friend requests, sent to the addressee
-- Accepted friend requests, sent to the original requester
-- New borrow requests, sent to the item owner
-- Approved bookings, sent to the borrower
-- Rejected bookings, sent to the borrower
-- New issue reports, sent back to the reporter as a receipt
-
-Email queueing is best-effort. If the extension or SMTP provider is not configured yet, the app still completes the booking or report flow.
+When a verified sender domain is available, the frozen backend path can be
+restored from `functions/` and wired to an email provider such as Resend.
 
 ## Notes
 

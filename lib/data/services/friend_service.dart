@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../firestore_collections.dart';
-import 'email_service.dart';
 import 'group_service.dart';
 import 'item_service.dart';
 import 'notice_service.dart';
@@ -66,21 +65,6 @@ class FriendService {
       data: {'friendship_id': friendshipId, 'requester_user_id': currentUserId},
     );
 
-    try {
-      final requester = await _firestore
-          .collection(FirestoreCollections.userProfiles)
-          .doc(currentUserId)
-          .get();
-      final requesterName =
-          requester.data()?['display_name'] as String? ?? 'Someone';
-      await EmailService(firestore: _firestore).queueFriendRequestEmail(
-        senderUserId: currentUserId,
-        addresseeUserId: friendUserId,
-        requesterName: requesterName,
-      );
-    } catch (_) {
-      // Email is best-effort. The friend request itself should still succeed.
-    }
   }
 
   Future<void> addFriend({
@@ -144,15 +128,6 @@ class FriendService {
       data: {'friendship_id': friendshipId, 'friend_user_id': currentUserId},
     );
 
-    try {
-      await EmailService(firestore: _firestore).queueFriendAcceptedEmail(
-        senderUserId: currentUserId,
-        requesterUserId: requesterUserId,
-        accepterName: accepterName,
-      );
-    } catch (_) {
-      // Email is best-effort. The accept action itself should still succeed.
-    }
   }
 
   Future<void> rejectFriendRequest({
