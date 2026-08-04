@@ -18,6 +18,18 @@ class FriendService {
         .snapshots();
   }
 
+  Future<bool> hasActiveFriendship({
+    required String currentUserId,
+    required String friendUserId,
+  }) async {
+    final sorted = [currentUserId, friendUserId]..sort();
+    final friendship = await _firestore
+        .collection(FirestoreCollections.friendships)
+        .doc('${sorted[0]}_${sorted[1]}')
+        .get();
+    return friendship.data()?['status'] == 'active';
+  }
+
   Future<void> requestFriend({
     required String currentUserId,
     required String friendUserId,
@@ -64,7 +76,6 @@ class FriendService {
       body: 'Someone wants to add you as a trusted friend.',
       data: {'friendship_id': friendshipId, 'requester_user_id': currentUserId},
     );
-
   }
 
   Future<void> addFriend({
@@ -127,7 +138,6 @@ class FriendService {
       body: '$accepterName accepted your friend request.',
       data: {'friendship_id': friendshipId, 'friend_user_id': currentUserId},
     );
-
   }
 
   Future<void> rejectFriendRequest({

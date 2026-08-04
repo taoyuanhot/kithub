@@ -36,7 +36,7 @@ class ItemService {
     return _firestore
         .collection(FirestoreCollections.items)
         .where('owner_user_id', isEqualTo: ownerUserId)
-        .where('status', whereIn: ['draft', 'active', 'paused', 'archived'])
+        .where('status', whereIn: ['active', 'paused'])
         .snapshots();
   }
 
@@ -237,12 +237,15 @@ class ItemService {
     );
     final now = FieldValue.serverTimestamp();
     final batch = _firestore.batch();
-
+    final selectedGroupIds = visibleGroupIds.toSet();
     for (final doc in existingVisibility.docs) {
-      batch.delete(doc.reference);
+      final groupId = doc.data()['group_id'] as String?;
+      if (groupId == null || !selectedGroupIds.contains(groupId)) {
+        batch.delete(doc.reference);
+      }
     }
 
-    for (final groupId in visibleGroupIds) {
+    for (final groupId in selectedGroupIds) {
       final visibilityRef = _firestore
           .collection(FirestoreCollections.itemVisibilityGroups)
           .doc(
@@ -302,6 +305,7 @@ class ItemService {
           'status': status,
           'updated_at': FieldValue.serverTimestamp(),
           if (status == 'deleted') 'deleted_at': FieldValue.serverTimestamp(),
+          if (status != 'deleted') 'deleted_at': null,
         });
   }
 
@@ -419,7 +423,7 @@ class ItemService {
     final items = await _firestore
         .collection(FirestoreCollections.items)
         .where('owner_user_id', isEqualTo: ownerUserId)
-        .where('status', whereIn: ['draft', 'active', 'paused', 'archived'])
+        .where('status', whereIn: ['active', 'paused'])
         .get();
 
     final batch = _firestore.batch();

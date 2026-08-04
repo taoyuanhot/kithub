@@ -25,6 +25,7 @@ class _FriendsPageState extends State<FriendsPage> {
   final _searchController = TextEditingController();
   String _query = '';
   String? _message;
+  bool _isErrorMessage = false;
 
   @override
   void dispose() {
@@ -40,10 +41,12 @@ class _FriendsPageState extends State<FriendsPage> {
       );
       setState(() {
         _message = 'Friend request sent.';
+        _isErrorMessage = false;
       });
     } catch (error) {
       setState(() {
         _message = error.toString();
+        _isErrorMessage = true;
       });
     }
   }
@@ -54,9 +57,15 @@ class _FriendsPageState extends State<FriendsPage> {
         currentUserId: widget.userId,
         requesterUserId: requesterUserId,
       );
-      setState(() => _message = 'Friend request accepted.');
+      setState(() {
+        _message = 'Friend request accepted.';
+        _isErrorMessage = false;
+      });
     } catch (error) {
-      setState(() => _message = error.toString());
+      setState(() {
+        _message = error.toString();
+        _isErrorMessage = true;
+      });
     }
   }
 
@@ -66,9 +75,15 @@ class _FriendsPageState extends State<FriendsPage> {
         currentUserId: widget.userId,
         requesterUserId: requesterUserId,
       );
-      setState(() => _message = 'Friend request rejected.');
+      setState(() {
+        _message = 'Friend request rejected.';
+        _isErrorMessage = false;
+      });
     } catch (error) {
-      setState(() => _message = error.toString());
+      setState(() {
+        _message = error.toString();
+        _isErrorMessage = true;
+      });
     }
   }
 
@@ -109,10 +124,12 @@ class _FriendsPageState extends State<FriendsPage> {
       );
       setState(() {
         _message = 'Friend removed.';
+        _isErrorMessage = false;
       });
     } catch (error) {
       setState(() {
         _message = error.toString();
+        _isErrorMessage = true;
       });
     }
   }
@@ -145,6 +162,7 @@ class _FriendsPageState extends State<FriendsPage> {
                 controller: _searchController,
                 userService: _userService,
                 message: _message,
+                isErrorMessage: _isErrorMessage,
                 onQueryChanged: (value) {
                   setState(() {
                     _query = value.trim().toLowerCase();
@@ -303,22 +321,21 @@ class _IncomingFriendRequestRow extends StatelessWidget {
           ),
           title: Text(data?['display_name'] as String? ?? requesterId),
           subtitle: Text(data?['email'] as String? ?? requesterId),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CupertinoButton(
-                padding: EdgeInsets.zero,
+          trailing: _FriendActionStack(
+            actions: [
+              _FriendAction(
+                label: 'Accept',
                 onPressed: requesterId.isEmpty
                     ? null
                     : () => onAccept(requesterId),
-                child: const Text('Accept'),
+                isPrimary: true,
               ),
-              CupertinoButton(
-                padding: EdgeInsets.zero,
+              _FriendAction(
+                label: 'Reject',
                 onPressed: requesterId.isEmpty
                     ? null
                     : () => onReject(requesterId),
-                child: const Text('Reject'),
+                isDestructive: true,
               ),
             ],
           ),
@@ -362,12 +379,16 @@ class _FriendRow extends StatelessWidget {
           leading: ProfileAvatar(imageUrl: data?['avatar_url'] as String?),
           title: Text(name),
           subtitle: Text(email),
-          trailing: CupertinoButton(
-            padding: EdgeInsets.zero,
-            onPressed: friendUserId.isEmpty
-                ? null
-                : () => onRemove(friendUserId, name),
-            child: const Text('Remove'),
+          trailing: _FriendActionStack(
+            actions: [
+              _FriendAction(
+                label: 'Remove',
+                onPressed: friendUserId.isEmpty
+                    ? null
+                    : () => onRemove(friendUserId, name),
+                isDestructive: true,
+              ),
+            ],
           ),
         );
       },
@@ -382,6 +403,7 @@ class _FriendSearch extends StatelessWidget {
     required this.controller,
     required this.userService,
     required this.message,
+    required this.isErrorMessage,
     required this.onQueryChanged,
     required this.onAdd,
   });
@@ -391,6 +413,7 @@ class _FriendSearch extends StatelessWidget {
   final TextEditingController controller;
   final UserService userService;
   final String? message;
+  final bool isErrorMessage;
   final ValueChanged<String> onQueryChanged;
   final ValueChanged<String> onAdd;
 
@@ -417,7 +440,15 @@ class _FriendSearch extends StatelessWidget {
         ),
         if (message != null) ...[
           const SizedBox(height: 8),
-          Text(message!, textAlign: TextAlign.center),
+          Text(
+            message!,
+            textAlign: TextAlign.center,
+            style: CupertinoTheme.of(context).textTheme.textStyle.copyWith(
+              color: isErrorMessage
+                  ? CupertinoColors.systemRed
+                  : CupertinoColors.activeGreen,
+            ),
+          ),
         ],
         if (query.isNotEmpty)
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -458,10 +489,14 @@ class _FriendSearch extends StatelessWidget {
                       subtitle: Text(
                         profile.data()['email'] as String? ?? profile.id,
                       ),
-                      trailing: CupertinoButton(
-                        padding: EdgeInsets.zero,
-                        onPressed: () => onAdd(profile.id),
-                        child: const Text('Request'),
+                      trailing: _FriendActionStack(
+                        actions: [
+                          _FriendAction(
+                            label: 'Request',
+                            onPressed: () => onAdd(profile.id),
+                            isPrimary: true,
+                          ),
+                        ],
                       ),
                     ),
                 ],
@@ -469,6 +504,95 @@ class _FriendSearch extends StatelessWidget {
             },
           ),
       ],
+    );
+  }
+}
+
+class _FriendAction {
+  const _FriendAction({
+    required this.label,
+    required this.onPressed,
+    this.isPrimary = false,
+    this.isDestructive = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool isPrimary;
+  final bool isDestructive;
+}
+
+class _FriendActionStack extends StatelessWidget {
+  const _FriendActionStack({required this.actions});
+
+  final List<_FriendAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 88,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var index = 0; index < actions.length; index++) ...[
+            if (index > 0) const SizedBox(height: 8),
+            _FriendActionButton(action: actions[index]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _FriendActionButton extends StatelessWidget {
+  const _FriendActionButton({required this.action});
+
+  final _FriendAction action;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = action.onPressed != null;
+    final background = !enabled
+        ? CupertinoColors.systemGrey5.resolveFrom(context)
+        : action.isPrimary
+        ? CupertinoColors.activeBlue
+        : action.isDestructive
+        ? CupertinoColors.systemRed.withValues(alpha: 0.12)
+        : CupertinoColors.systemGrey5.resolveFrom(context);
+    final foreground = !enabled
+        ? CupertinoColors.inactiveGray.resolveFrom(context)
+        : action.isPrimary
+        ? CupertinoColors.white
+        : action.isDestructive
+        ? CupertinoColors.systemRed.resolveFrom(context)
+        : CupertinoColors.label.resolveFrom(context);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: action.onPressed,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(7),
+          border: enabled && action.isDestructive
+              ? Border.all(
+                  color: CupertinoColors.systemRed.withValues(alpha: 0.2),
+                )
+              : null,
+        ),
+        child: Text(
+          action.label,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: foreground,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
     );
   }
 }

@@ -214,6 +214,10 @@ class _ReportIssuePageState extends State<ReportIssuePage> {
                     ),
                 ],
               ),
+              if (_message != null) ...[
+                const SizedBox(height: 12),
+                Text(_message!, textAlign: TextAlign.center),
+              ],
               CupertinoButton.filled(
                 onPressed: _isSaving ? null : _submit,
                 child: _isSaving
@@ -222,10 +226,6 @@ class _ReportIssuePageState extends State<ReportIssuePage> {
                       )
                     : const Text('Submit Report'),
               ),
-              if (_message != null) ...[
-                const SizedBox(height: 12),
-                Text(_message!, textAlign: TextAlign.center),
-              ],
             ],
           ),
         ),

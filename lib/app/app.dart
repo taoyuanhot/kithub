@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/cupertino.dart';
 
 import '../data/services/item_service.dart';
+import '../data/services/notice_service.dart';
 import '../data/services/user_service.dart';
 import '../pages/home_feed_page.dart';
 import '../pages/items_page.dart';
@@ -13,6 +14,7 @@ import '../pages/notices_page.dart';
 import '../pages/people_page.dart';
 import '../pages/profile_page.dart';
 import '../widgets/brand.dart';
+import '../widgets/kithub_tab_router.dart';
 
 class KithubApp extends StatefulWidget {
   const KithubApp({super.key, this.home});
@@ -275,7 +277,7 @@ class _BootstrapErrorPage extends StatelessWidget {
   }
 }
 
-class KithubTabScaffold extends StatelessWidget {
+class KithubTabScaffold extends StatefulWidget {
   const KithubTabScaffold({
     super.key,
     this.userId = 'test-user',
@@ -286,57 +288,171 @@ class KithubTabScaffold extends StatelessWidget {
   final bool useLiveData;
 
   @override
-  Widget build(BuildContext context) {
-    return CupertinoTabScaffold(
-      tabBar: CupertinoTabBar(
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(CupertinoIcons.cart),
-            label: 'Market',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(CupertinoIcons.cube_box),
-            label: 'Items',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(CupertinoIcons.person_2),
-            label: 'People',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(CupertinoIcons.chat_bubble_2),
-            label: 'Notices',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(CupertinoIcons.calendar),
-            label: 'Bookings',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(CupertinoIcons.person),
-            label: 'Profile',
-          ),
-        ],
-      ),
-      tabBuilder: (context, index) {
-        if (!useLiveData) {
-          return switch (index) {
-            0 => const _PlaceholderTab(title: 'Market'),
-            1 => const _PlaceholderTab(title: 'Items'),
-            2 => const _PlaceholderTab(title: 'People'),
-            3 => const _PlaceholderTab(title: 'Notices'),
-            4 => const _PlaceholderTab(title: 'Bookings'),
-            _ => const _PlaceholderTab(title: 'Profile'),
-          };
-        }
+  State<KithubTabScaffold> createState() => _KithubTabScaffoldState();
+}
 
-        return switch (index) {
-          0 => HomeFeedPage(userId: userId),
-          1 => ItemsPage(userId: userId),
-          2 => PeoplePage(userId: userId),
-          3 => NoticesPage(userId: userId),
-          4 => MyBookingsPage(userId: userId),
-          _ => ProfilePage(userId: userId),
-        };
+class _KithubTabScaffoldState extends State<KithubTabScaffold> {
+  late final CupertinoTabController _tabController;
+  late final NoticeService? _noticeService;
+  String _bookingsMode = 'borrowing';
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = CupertinoTabController();
+    _noticeService = widget.useLiveData ? NoticeService() : null;
+    KithubTabCommands.bind(showBookings: _showBookings);
+  }
+
+  @override
+  void dispose() {
+    KithubTabCommands.unbind(_showBookings);
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  void _selectTab(int index) {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _tabController.index = index;
+    });
+  }
+
+  void _showBookings({required String mode}) {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _bookingsMode = mode;
+      _tabController.index = 4;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return KithubTabRouter(
+      selectTab: _selectTab,
+      showBookings: _showBookings,
+      child: CupertinoTabScaffold(
+        controller: _tabController,
+        tabBar: CupertinoTabBar(
+          items: [
+            const BottomNavigationBarItem(
+              icon: Icon(CupertinoIcons.cart),
+              label: 'Market',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(CupertinoIcons.cube_box),
+              label: 'Items',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(CupertinoIcons.person_2),
+              label: 'People',
+            ),
+            BottomNavigationBarItem(
+              icon: _NoticeTabIcon(
+                userId: widget.userId,
+                enabled: widget.useLiveData,
+                noticeService: _noticeService,
+              ),
+              label: 'Notices',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(CupertinoIcons.calendar),
+              label: 'Bookings',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(CupertinoIcons.person),
+              label: 'Profile',
+            ),
+          ],
+        ),
+        tabBuilder: (context, index) {
+          if (!widget.useLiveData) {
+            return switch (index) {
+              0 => const _PlaceholderTab(title: 'Market'),
+              1 => const _PlaceholderTab(title: 'Items'),
+              2 => const _PlaceholderTab(title: 'People'),
+              3 => const _PlaceholderTab(title: 'Notices'),
+              4 => const _PlaceholderTab(title: 'Bookings'),
+              _ => const _PlaceholderTab(title: 'Profile'),
+            };
+          }
+
+          return switch (index) {
+            0 => HomeFeedPage(userId: widget.userId),
+            1 => ItemsPage(userId: widget.userId),
+            2 => PeoplePage(userId: widget.userId),
+            3 => NoticesPage(userId: widget.userId),
+            4 => MyBookingsPage(
+              userId: widget.userId,
+              initialMode: _bookingsMode,
+            ),
+            _ => ProfilePage(userId: widget.userId),
+          };
+        },
+      ),
+    );
+  }
+}
+
+class _NoticeTabIcon extends StatelessWidget {
+  const _NoticeTabIcon({
+    required this.userId,
+    required this.enabled,
+    required this.noticeService,
+  });
+
+  final String userId;
+  final bool enabled;
+  final NoticeService? noticeService;
+
+  @override
+  Widget build(BuildContext context) {
+    final service = noticeService;
+    if (!enabled || service == null) {
+      return const Icon(CupertinoIcons.chat_bubble_2);
+    }
+    return StreamBuilder<int>(
+      stream: service.watchUnreadNoticeCount(userId),
+      builder: (context, snapshot) {
+        return _NoticeIcon(hasUnread: (snapshot.data ?? 0) > 0);
       },
+    );
+  }
+}
+
+class _NoticeIcon extends StatelessWidget {
+  const _NoticeIcon({required this.hasUnread});
+
+  final bool hasUnread;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        const Icon(CupertinoIcons.chat_bubble_2),
+        if (hasUnread)
+          Positioned(
+            top: -3,
+            right: -5,
+            child: Container(
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(
+                color: CupertinoColors.systemRed.resolveFrom(context),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: CupertinoColors.systemBackground.resolveFrom(context),
+                  width: 1.5,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

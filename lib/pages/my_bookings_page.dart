@@ -12,17 +12,32 @@ import '../widgets/web_page_container.dart';
 import 'booking_detail_page.dart';
 
 class MyBookingsPage extends StatefulWidget {
-  const MyBookingsPage({super.key, required this.userId});
+  const MyBookingsPage({
+    super.key,
+    required this.userId,
+    this.initialMode = 'borrowing',
+  });
 
   final String userId;
+  final String initialMode;
 
   @override
   State<MyBookingsPage> createState() => _MyBookingsPageState();
 }
 
 class _MyBookingsPageState extends State<MyBookingsPage> {
-  String _mode = 'borrowing';
+  late String _mode = widget.initialMode;
   String _statusFilter = 'all';
+
+  @override
+  void didUpdateWidget(MyBookingsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialMode != oldWidget.initialMode &&
+        widget.initialMode != _mode) {
+      _mode = widget.initialMode;
+      _statusFilter = 'all';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

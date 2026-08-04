@@ -30,7 +30,6 @@ service cloud.firestore {
 
     function canReadItem(data) {
       return signedIn()
-        && data.status != "deleted"
         && (
           data.owner_user_id == uid()
           || data.visibility_mode == "public"
@@ -77,6 +76,20 @@ service cloud.firestore {
         && request.resource.data.review_count == 0;
       allow update: if isSelf(userId);
       allow delete: if false;
+    }
+
+    match /user_addresses/{addressId} {
+      allow read: if signedIn()
+        && resource.data.user_id == uid();
+      allow create: if signedIn()
+        && request.resource.data.id == addressId
+        && request.resource.data.user_id == uid()
+        && request.resource.data.deleted_at == null;
+      allow update: if signedIn()
+        && resource.data.user_id == uid()
+        && request.resource.data.user_id == resource.data.user_id;
+      allow delete: if signedIn()
+        && resource.data.user_id == uid();
     }
 
     match /friendships/{friendshipId} {
@@ -128,6 +141,23 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /notices/{noticeId} {
+      allow read: if signedIn()
+        && resource.data.recipient_user_id == uid();
+      allow create: if signedIn()
+        && request.resource.data.id == noticeId
+        && request.resource.data.actor_user_id == uid()
+        && request.resource.data.recipient_user_id is string
+        && request.resource.data.deleted_at == null;
+      allow update: if signedIn()
+        && resource.data.recipient_user_id == uid()
+        && request.resource.data.recipient_user_id == resource.data.recipient_user_id
+        && request.resource.data.actor_user_id == resource.data.actor_user_id
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.title == resource.data.title;
+      allow delete: if false;
+    }
+
     match /groups/{groupId} {
       allow read: if signedIn()
         && (resource.data.owner_user_id == uid() || isActiveGroupMember(groupId, uid()));
@@ -135,9 +165,12 @@ service cloud.firestore {
         && request.resource.data.owner_user_id == uid();
       allow update: if signedIn()
         && resource.data.owner_user_id == uid()
-        && request.resource.data.owner_user_id == resource.data.owner_user_id;
+        && resource.data.group_type != "public"
+        && request.resource.data.owner_user_id == resource.data.owner_user_id
+        && request.resource.data.group_type == resource.data.group_type;
       allow delete: if signedIn()
-        && resource.data.owner_user_id == uid();
+        && resource.data.owner_user_id == uid()
+        && resource.data.group_type != "public";
     }
 
     match /group_members/{membershipId} {
@@ -187,16 +220,23 @@ service cloud.firestore {
       allow read: if signedIn()
         && (
           resource.data.owner_user_id == uid()
+          || isItemOwner(resource.data.item_id)
           || isActiveGroupMember(resource.data.group_id, uid())
         );
       allow create: if signedIn()
         && visibilityId == request.resource.data.item_id + "_" + request.resource.data.group_id
-        && request.resource.data.owner_user_id == uid();
+        && request.resource.data.owner_user_id == uid()
+        && (
+          isItemOwner(request.resource.data.item_id)
+          || !itemExists(request.resource.data.item_id)
+        );
       allow update: if signedIn()
-        && resource.data.owner_user_id == uid()
-        && request.resource.data.owner_user_id == resource.data.owner_user_id;
+        && (resource.data.owner_user_id == uid() || isItemOwner(resource.data.item_id))
+        && request.resource.data.item_id == resource.data.item_id
+        && request.resource.data.owner_user_id == uid()
+        && isItemOwner(request.resource.data.item_id);
       allow delete: if signedIn()
-        && resource.data.owner_user_id == uid();
+        && (resource.data.owner_user_id == uid() || isItemOwner(resource.data.item_id));
     }
 
     match /item_public_info/{itemId} {
@@ -209,8 +249,7 @@ service cloud.firestore {
     }
 
     match /item_bookings/{bookingId} {
-      allow read: if signedIn()
-        && (resource.data.owner_user_id == uid() || resource.data.borrower_user_id == uid());
+      allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.data.id == bookingId
         && request.resource.data.borrower_user_id == uid()
@@ -230,13 +269,13 @@ service cloud.firestore {
     }
 
     match /item_unavailable_blocks/{blockId} {
-      allow read: if signedIn()
-        && itemExists(resource.data.item_id)
-        && canReadItem(itemData(resource.data.item_id));
+      allow read: if signedIn();
       allow create, update: if signedIn()
         && request.resource.data.owner_user_id == uid()
         && isItemOwner(request.resource.data.item_id);
-      allow delete: if false;
+      allow delete: if signedIn()
+        && resource.data.owner_user_id == uid()
+        && isItemOwner(resource.data.item_id);
     }
 
     match /booking_reviews/{reviewId} {

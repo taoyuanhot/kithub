@@ -134,13 +134,19 @@ class GroupService {
       throw ArgumentError.value(name, 'name', 'Group name cannot be empty.');
     }
 
-    return _firestore
-        .collection(FirestoreCollections.groups)
-        .doc(groupId)
-        .update({
-          'name': trimmedName,
-          'updated_at': FieldValue.serverTimestamp(),
-        });
+    return _firestore.runTransaction((transaction) async {
+      final groupRef = _firestore
+          .collection(FirestoreCollections.groups)
+          .doc(groupId);
+      final group = await transaction.get(groupRef);
+      if (group.data()?['group_type'] == 'public') {
+        throw StateError('Public group cannot be renamed.');
+      }
+      transaction.update(groupRef, {
+        'name': trimmedName,
+        'updated_at': FieldValue.serverTimestamp(),
+      });
+    });
   }
 
   Future<void> addMemberToGroup({
@@ -254,6 +260,10 @@ class GroupService {
     final groupRef = _firestore
         .collection(FirestoreCollections.groups)
         .doc(groupId);
+    final group = await groupRef.get();
+    if (group.data()?['group_type'] == 'public') {
+      throw StateError('Public group cannot be deleted.');
+    }
     final members = await _firestore
         .collection(FirestoreCollections.groupMembers)
         .where('group_id', isEqualTo: groupId)

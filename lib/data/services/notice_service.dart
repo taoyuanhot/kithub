@@ -16,6 +16,14 @@ class NoticeService {
         .snapshots();
   }
 
+  Stream<int> watchUnreadNoticeCount(String userId) {
+    return watchNotices(userId).map(
+      (snapshot) => snapshot.docs.where((doc) {
+        return doc.data()['read_at'] == null;
+      }).length,
+    );
+  }
+
   Future<String> createNotice({
     required String recipientUserId,
     required String actorUserId,

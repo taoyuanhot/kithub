@@ -29,7 +29,29 @@ class CreateItemPage extends StatefulWidget {
   State<CreateItemPage> createState() => _CreateItemPageState();
 }
 
-class _CreateItemPageState extends State<CreateItemPage> {
+class _CreateItemDraft {
+  String title = '';
+  String description = '';
+  String brand = '';
+  String model = '';
+  String size = '';
+  String category = 'other';
+  String condition = 'good';
+  String? selectedAddressId;
+  String? selectedLocationText;
+  num? selectedLatitude;
+  num? selectedLongitude;
+  int? googleProductCategoryId;
+  String? googleProductCategoryPath;
+  List<LocalImage> selectedImages = const [];
+  Set<String> selectedGroupIds = {};
+  bool didInitializeGroupSelection = false;
+}
+
+class _CreateItemPageState extends State<CreateItemPage>
+    with AutomaticKeepAliveClientMixin<CreateItemPage> {
+  static final Map<String, _CreateItemDraft> _drafts = {};
+
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _brandController = TextEditingController();
@@ -52,15 +74,86 @@ class _CreateItemPageState extends State<CreateItemPage> {
   bool _didInitializeGroupSelection = false;
   bool _isSaving = false;
   String? _message;
+  late final _CreateItemDraft _draft;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _groupsStream;
+  final _scrollController = ScrollController();
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _draft = _drafts.putIfAbsent(widget.userId, _CreateItemDraft.new);
+    _groupsStream = GroupService().watchOwnedGroups(widget.userId);
+
+    _titleController.text = _draft.title;
+    _descriptionController.text = _draft.description;
+    _brandController.text = _draft.brand;
+    _modelController.text = _draft.model;
+    _sizeController.text = _draft.size;
+    _category = _draft.category;
+    _condition = _draft.condition;
+    _selectedAddressId = _draft.selectedAddressId;
+    _selectedLocationText = _draft.selectedLocationText;
+    _selectedLatitude = _draft.selectedLatitude;
+    _selectedLongitude = _draft.selectedLongitude;
+    _googleProductCategoryId = _draft.googleProductCategoryId;
+    _googleProductCategoryPath = _draft.googleProductCategoryPath;
+    _selectedImages = _draft.selectedImages;
+    _selectedGroupIds = Set<String>.from(_draft.selectedGroupIds);
+    _didInitializeGroupSelection = _draft.didInitializeGroupSelection;
+
+    _titleController.addListener(_syncTextDraft);
+    _descriptionController.addListener(_syncTextDraft);
+    _brandController.addListener(_syncTextDraft);
+    _modelController.addListener(_syncTextDraft);
+    _sizeController.addListener(_syncTextDraft);
+  }
 
   @override
   void dispose() {
+    _titleController.removeListener(_syncTextDraft);
+    _descriptionController.removeListener(_syncTextDraft);
+    _brandController.removeListener(_syncTextDraft);
+    _modelController.removeListener(_syncTextDraft);
+    _sizeController.removeListener(_syncTextDraft);
+    _scrollController.dispose();
     _titleController.dispose();
     _descriptionController.dispose();
     _brandController.dispose();
     _modelController.dispose();
     _sizeController.dispose();
     super.dispose();
+  }
+
+  void _syncTextDraft() {
+    _draft
+      ..title = _titleController.text
+      ..description = _descriptionController.text
+      ..brand = _brandController.text
+      ..model = _modelController.text
+      ..size = _sizeController.text;
+  }
+
+  void _syncDraftState() {
+    _syncTextDraft();
+    _draft
+      ..category = _category
+      ..condition = _condition
+      ..selectedAddressId = _selectedAddressId
+      ..selectedLocationText = _selectedLocationText
+      ..selectedLatitude = _selectedLatitude
+      ..selectedLongitude = _selectedLongitude
+      ..googleProductCategoryId = _googleProductCategoryId
+      ..googleProductCategoryPath = _googleProductCategoryPath
+      ..selectedImages = _selectedImages
+      ..selectedGroupIds = Set<String>.from(_selectedGroupIds)
+      ..didInitializeGroupSelection = _didInitializeGroupSelection;
+  }
+
+  void _clearDraft() {
+    _drafts.remove(widget.userId);
   }
 
   void _openAddresses() {
@@ -75,7 +168,10 @@ class _CreateItemPageState extends State<CreateItemPage> {
     try {
       final images = await _uploadService.pickLocalImages();
       if (images.isNotEmpty) {
-        setState(() => _selectedImages = [..._selectedImages, ...images]);
+        setState(() {
+          _selectedImages = [..._selectedImages, ...images];
+          _syncDraftState();
+        });
       }
     } catch (error) {
       setState(() => _message = '$error');
@@ -84,15 +180,20 @@ class _CreateItemPageState extends State<CreateItemPage> {
 
   Future<void> _createItem() async {
     final title = _titleController.text.trim();
+    final missing = <String>[];
     if (title.isEmpty) {
-      setState(() {
-        _message = 'Title is required.';
-      });
-      return;
+      missing.add('title');
+    }
+    if (_googleProductCategoryId == null ||
+        (_googleProductCategoryPath ?? '').trim().isEmpty) {
+      missing.add('product category');
     }
     if (_selectedAddressId == null) {
+      missing.add('saved address');
+    }
+    if (missing.isNotEmpty) {
       setState(() {
-        _message = 'Select a saved address before creating this item.';
+        _message = 'Please complete: ${missing.join(', ')}.';
       });
       return;
     }
@@ -153,6 +254,7 @@ class _CreateItemPageState extends State<CreateItemPage> {
         _selectedImages = const [];
         _message = 'Item created.';
       });
+      _clearDraft();
       if (mounted && (widget.popOnCreated || Navigator.of(context).canPop())) {
         Navigator.of(context).pop();
       }
@@ -171,6 +273,7 @@ class _CreateItemPageState extends State<CreateItemPage> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
         transitionBetweenRoutes: false,
@@ -182,12 +285,13 @@ class _CreateItemPageState extends State<CreateItemPage> {
       ),
       child: SafeArea(
         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: GroupService().watchOwnedGroups(widget.userId),
+          stream: _groupsStream,
           builder: (context, snapshot) {
             final groups = snapshot.data?.docs ?? [];
             if (!_didInitializeGroupSelection && groups.isNotEmpty) {
               _selectedGroupIds = groups.map((doc) => doc.id).toSet();
               _didInitializeGroupSelection = true;
+              _syncDraftState();
             }
 
             final groupStatus = snapshot.hasError
@@ -200,6 +304,9 @@ class _CreateItemPageState extends State<CreateItemPage> {
 
             return WebPageContainer(
               child: ListView(
+                key: PageStorageKey<String>('create-item-${widget.userId}'),
+                controller: _scrollController,
+                physics: const ClampingScrollPhysics(),
                 children: [
                   CupertinoFormSection.insetGrouped(
                     margin: KithubUi.sectionMargin,
@@ -245,7 +352,10 @@ class _CreateItemPageState extends State<CreateItemPage> {
                           },
                           onValueChanged: (value) {
                             if (value != null) {
-                              setState(() => _condition = value);
+                              setState(() {
+                                _condition = value;
+                                _syncDraftState();
+                              });
                             }
                           },
                         ),
@@ -312,6 +422,7 @@ class _CreateItemPageState extends State<CreateItemPage> {
                                 final next = [..._selectedImages]
                                   ..removeAt(index);
                                 _selectedImages = next;
+                                _syncDraftState();
                               });
                             },
                             child: const Icon(CupertinoIcons.delete),
@@ -328,6 +439,7 @@ class _CreateItemPageState extends State<CreateItemPage> {
                         _googleProductCategoryId = category.id;
                         _googleProductCategoryPath = category.path;
                         _category = _categoryFromTaxonomy(category.path);
+                        _syncDraftState();
                       });
                     },
                   ),
@@ -343,6 +455,7 @@ class _CreateItemPageState extends State<CreateItemPage> {
                         _selectedLocationText = data['address_text'] as String?;
                         _selectedLatitude = data['latitude'] as num?;
                         _selectedLongitude = data['longitude'] as num?;
+                        _syncDraftState();
                       });
                     },
                   ),
@@ -353,6 +466,7 @@ class _CreateItemPageState extends State<CreateItemPage> {
                       setState(() {
                         _didInitializeGroupSelection = true;
                         _selectedGroupIds = value;
+                        _syncDraftState();
                       });
                     },
                   ),
@@ -368,6 +482,20 @@ class _CreateItemPageState extends State<CreateItemPage> {
                         ),
                   ),
                   const SizedBox(height: 16),
+                  if (_message != null) ...[
+                    Text(
+                      _message!,
+                      textAlign: TextAlign.center,
+                      style: CupertinoTheme.of(context).textTheme.textStyle
+                          .copyWith(
+                            color: _message == 'Item created.'
+                                ? CupertinoColors.activeGreen
+                                : CupertinoColors.systemRed,
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   CupertinoButton.filled(
                     onPressed: _isSaving ? null : _createItem,
                     child: _isSaving
@@ -376,14 +504,6 @@ class _CreateItemPageState extends State<CreateItemPage> {
                           )
                         : const Text('Create Item'),
                   ),
-                  if (_message != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      _message!,
-                      textAlign: TextAlign.center,
-                      style: CupertinoTheme.of(context).textTheme.textStyle,
-                    ),
-                  ],
                 ],
               ),
             );

@@ -7,10 +7,10 @@ import '../widgets/booking_availability.dart';
 import '../widgets/brand.dart';
 import '../widgets/date_range_calendar.dart';
 import '../widgets/kithub_ui.dart';
+import '../widgets/kithub_tab_router.dart';
 import '../widgets/kithub_text_area.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
-import 'booking_detail_page.dart';
 
 class BookingRequestPage extends StatefulWidget {
   const BookingRequestPage({
@@ -27,25 +27,56 @@ class BookingRequestPage extends StatefulWidget {
 }
 
 class _BookingRequestPageState extends State<BookingRequestPage> {
+  static final Map<String, _BookingRequestDraft> _drafts = {};
+
   final _messageController = TextEditingController();
   final _bookingService = BookingService();
 
-  late DateTime _startTime = DateTime.now().add(const Duration(days: 1));
-  late DateTime _visibleMonth = DateTime(_startTime.year, _startTime.month);
-  late DateTime _rightVisibleMonth = DateTime(
-    _startTime.year,
-    _startTime.month + 1,
-  );
+  late final _BookingRequestDraft _draft;
+  late DateTime _startTime;
+  late DateTime _visibleMonth;
+  late DateTime _rightVisibleMonth;
   DateTime? _endDate;
   bool _isSaving = false;
   String? _message;
+  Map<String, dynamic>? _lastItem;
 
   DateTime get _endTime => endExclusiveForDate(_endDate ?? _startTime);
 
   @override
+  void initState() {
+    super.initState();
+    final defaultStart = dateOnly(DateTime.now().add(const Duration(days: 1)));
+    _draft = _drafts.putIfAbsent(
+      '${widget.userId}:${widget.itemId}',
+      () => _BookingRequestDraft(defaultStart),
+    );
+    _messageController.text = _draft.message;
+    _startTime = _draft.startDate;
+    _endDate = _draft.endDate;
+    _visibleMonth = _draft.visibleMonth;
+    _rightVisibleMonth = _draft.rightVisibleMonth;
+    _messageController.addListener(_syncDraft);
+  }
+
+  @override
   void dispose() {
+    _messageController.removeListener(_syncDraft);
     _messageController.dispose();
     super.dispose();
+  }
+
+  void _syncDraft() {
+    _draft
+      ..message = _messageController.text
+      ..startDate = _startTime
+      ..endDate = _endDate
+      ..visibleMonth = _visibleMonth
+      ..rightVisibleMonth = _rightVisibleMonth;
+  }
+
+  void _clearDraft() {
+    _drafts.remove('${widget.userId}:${widget.itemId}');
   }
 
   Future<void> _request(Map<String, dynamic> item) async {
@@ -54,7 +85,7 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
       _message = null;
     });
     try {
-      final bookingId = await _bookingService.requestBooking(
+      await _bookingService.requestBooking(
         itemId: widget.itemId,
         ownerUserId: item['owner_user_id'] as String,
         borrowerUserId: widget.userId,
@@ -67,15 +98,11 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
       if (!mounted) {
         return;
       }
-      Navigator.of(context).pushReplacement(
-        CupertinoPageRoute<void>(
-          builder: (_) => BookingDetailPage(
-            bookingId: bookingId,
-            userId: widget.userId,
-            mode: 'borrowing',
-          ),
-        ),
-      );
+      _clearDraft();
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        KithubTabCommands.showBookings(mode: 'borrowing');
+      });
     } catch (error) {
       setState(() => _message = '$error');
     } finally {
@@ -101,7 +128,10 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
         child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: ItemService().watchItem(widget.itemId),
           builder: (context, snapshot) {
-            final item = snapshot.data?.data();
+            final item = snapshot.data?.data() ?? _lastItem;
+            if (snapshot.data?.data() != null) {
+              _lastItem = snapshot.data!.data();
+            }
             if (snapshot.hasError) {
               return Center(child: Text('${snapshot.error}'));
             }
@@ -134,33 +164,45 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                     rightVisibleMonth: _rightVisibleMonth,
                     startDate: _startTime,
                     endDate: _endDate,
-                    onPreviousMonth: () => setState(
-                      () => _visibleMonth = DateTime(
+                    onPreviousMonth: () => setState(() {
+                      _visibleMonth = DateTime(
                         _visibleMonth.year,
                         _visibleMonth.month - 1,
-                      ),
-                    ),
-                    onNextMonth: () => setState(
-                      () => _visibleMonth = DateTime(
+                      );
+                      _syncDraft();
+                    }),
+                    onNextMonth: () => setState(() {
+                      _visibleMonth = DateTime(
                         _visibleMonth.year,
                         _visibleMonth.month + 1,
-                      ),
-                    ),
-                    onPreviousRightMonth: () => setState(
-                      () => _rightVisibleMonth = DateTime(
+                      );
+                      _syncDraft();
+                    }),
+                    onPreviousRightMonth: () => setState(() {
+                      _rightVisibleMonth = DateTime(
                         _rightVisibleMonth.year,
                         _rightVisibleMonth.month - 1,
-                      ),
-                    ),
-                    onNextRightMonth: () => setState(
-                      () => _rightVisibleMonth = DateTime(
+                      );
+                      _syncDraft();
+                    }),
+                    onNextRightMonth: () => setState(() {
+                      _rightVisibleMonth = DateTime(
                         _rightVisibleMonth.year,
                         _rightVisibleMonth.month + 1,
-                      ),
-                    ),
+                      );
+                      _syncDraft();
+                    }),
                     onSelectDate: _selectDate,
                   ),
                   const SizedBox(height: 16),
+                  if (_message != null) ...[
+                    Text(
+                      _message!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: CupertinoColors.systemRed),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   CupertinoButton.filled(
                     onPressed: _isSaving ? null : () => _request(item),
                     child: _isSaving
@@ -169,14 +211,6 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
                           )
                         : const Text('Send Request'),
                   ),
-                  if (_message != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      _message!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: CupertinoColors.systemRed),
-                    ),
-                  ],
                 ],
               ),
             );
@@ -198,8 +232,22 @@ class _BookingRequestPageState extends State<BookingRequestPage> {
       } else {
         _endDate = picked;
       }
+      _syncDraft();
     });
   }
+}
+
+class _BookingRequestDraft {
+  _BookingRequestDraft(DateTime defaultStart)
+    : startDate = defaultStart,
+      visibleMonth = DateTime(defaultStart.year, defaultStart.month),
+      rightVisibleMonth = DateTime(defaultStart.year, defaultStart.month + 1);
+
+  String message = '';
+  DateTime startDate;
+  DateTime? endDate;
+  DateTime visibleMonth;
+  DateTime rightVisibleMonth;
 }
 
 class BorrowingTimeSection extends StatelessWidget {

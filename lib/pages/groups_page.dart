@@ -219,6 +219,13 @@ class _GroupsPageState extends State<GroupsPage> {
     }
 
     try {
+      final isFriend = await _friendService.hasActiveFriendship(
+        currentUserId: widget.userId,
+        friendUserId: memberUserId,
+      );
+      if (!isFriend) {
+        throw StateError('Only accepted friends can be added to a group.');
+      }
       await _groupService.addMemberToGroup(
         ownerUserId: widget.userId,
         groupId: groupId,
@@ -269,6 +276,11 @@ class _GroupsPageState extends State<GroupsPage> {
           builder: (context, snapshot) {
             final groups = snapshot.data?.docs ?? [];
             groups.sort((a, b) {
+              final aPublic = a.data()['group_type'] == 'public';
+              final bPublic = b.data()['group_type'] == 'public';
+              if (aPublic != bPublic) {
+                return aPublic ? -1 : 1;
+              }
               final aDefault = a.data()['is_default'] == true;
               final bDefault = b.data()['is_default'] == true;
               if (aDefault != bDefault) {
@@ -376,20 +388,28 @@ class _CreateGroupForm extends StatelessWidget {
             ),
           ],
         ),
+        if (message != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            message!,
+            textAlign: TextAlign.center,
+            style: CupertinoTheme.of(context).textTheme.textStyle.copyWith(
+              color:
+                  message!.contains('created') ||
+                      message!.contains('added') ||
+                      message!.contains('removed') ||
+                      message!.contains('deleted')
+                  ? CupertinoColors.activeGreen
+                  : CupertinoColors.systemRed,
+            ),
+          ),
+        ],
         CupertinoButton.filled(
           onPressed: isSaving ? null : onCreate,
           child: isSaving
               ? const CupertinoActivityIndicator(color: CupertinoColors.white)
               : const Text('Create Group'),
         ),
-        if (message != null) ...[
-          const SizedBox(height: 12),
-          Text(
-            message!,
-            textAlign: TextAlign.center,
-            style: CupertinoTheme.of(context).textTheme.textStyle,
-          ),
-        ],
       ],
     );
   }
@@ -493,6 +513,7 @@ class _GroupRow extends StatelessWidget {
     final name = data['name'] as String? ?? 'Group';
     final type = data['group_type'] as String? ?? 'custom';
     final isDefault = data['is_default'] == true;
+    final isPublic = type == 'public';
 
     return CupertinoListTile(
       backgroundColor: isSelected
@@ -508,19 +529,21 @@ class _GroupRow extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CupertinoButton(
-            padding: EdgeInsets.zero,
-            onPressed: () => onRename(groupId: group.id, currentName: name),
-            child: const Icon(CupertinoIcons.pencil),
-          ),
-          CupertinoButton(
-            padding: EdgeInsets.zero,
-            onPressed: () => onDelete(groupId: group.id, name: name),
-            child: const Icon(
-              CupertinoIcons.delete,
-              color: CupertinoColors.systemRed,
+          if (!isPublic) ...[
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: () => onRename(groupId: group.id, currentName: name),
+              child: const Icon(CupertinoIcons.pencil),
             ),
-          ),
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: () => onDelete(groupId: group.id, name: name),
+              child: const Icon(
+                CupertinoIcons.delete,
+                color: CupertinoColors.systemRed,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -577,6 +600,25 @@ class _GroupDetailColumnState extends State<_GroupDetailColumn> {
     }
 
     final groupName = group.data()['name'] as String? ?? 'Group';
+    final groupType = group.data()['group_type'] as String? ?? 'custom';
+
+    if (groupType == 'public') {
+      return CupertinoListSection.insetGrouped(
+        margin: KithubUi.sectionMargin,
+        backgroundColor: CupertinoColors.transparent,
+        decoration: KithubUi.sectionDecoration(context),
+        header: const Text('Public Visibility'),
+        children: const [
+          CupertinoListTile(
+            leading: Icon(CupertinoIcons.globe),
+            title: Text('Public items can be discovered by everyone.'),
+            subtitle: Text(
+              'This group is managed automatically and does not have a member list.',
+            ),
+          ),
+        ],
+      );
+    }
 
     return Column(
       children: [
@@ -638,9 +680,7 @@ class _GroupDetailColumnState extends State<_GroupDetailColumn> {
           backgroundColor: CupertinoColors.transparent,
           decoration: KithubUi.sectionDecoration(context),
           header: const Text('Search Friends'),
-          footer: const Text(
-            'Search works for users who have signed in at least once with Google.',
-          ),
+          footer: const Text('Only accepted friends can be added to groups.'),
           children: [
             KithubTextFieldRow(
               controller: widget.searchController,
@@ -656,36 +696,67 @@ class _GroupDetailColumnState extends State<_GroupDetailColumn> {
         ),
         if (_query.isNotEmpty)
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: widget.userService.searchUserProfiles(_query),
-            builder: (context, snapshot) {
-              final results =
-                  snapshot.data?.docs
-                      .where((doc) => doc.id != widget.userId)
-                      .toList() ??
-                  [];
-              return CupertinoListSection.insetGrouped(
-                margin: KithubUi.sectionMargin,
-                backgroundColor: CupertinoColors.transparent,
-                decoration: KithubUi.sectionDecoration(context),
-                header: const Text('Results'),
-                children: [
-                  if (snapshot.connectionState == ConnectionState.waiting)
-                    const CupertinoListTile(title: Text('Searching...')),
-                  if (snapshot.hasError)
-                    CupertinoListTile(
-                      title: const Text('Search failed'),
-                      subtitle: Text(snapshot.error.toString()),
-                    ),
-                  if (!snapshot.hasError &&
-                      snapshot.connectionState != ConnectionState.waiting &&
-                      results.isEmpty)
-                    const CupertinoListTile(title: Text('No users found')),
-                  for (final profile in results)
-                    _SearchResultRow(
-                      profile: profile,
-                      onAdd: widget.onAddMember,
-                    ),
-                ],
+            stream: widget.friendService.watchFriendships(widget.userId),
+            builder: (context, friendshipSnapshot) {
+              final friendIds =
+                  friendshipSnapshot.data?.docs
+                      .where((doc) => doc.data()['status'] == 'active')
+                      .map((doc) {
+                        final ids =
+                            (doc.data()['user_ids'] as List<dynamic>? ?? [])
+                                .whereType<String>()
+                                .toList();
+                        return ids.firstWhere(
+                          (id) => id != widget.userId,
+                          orElse: () => '',
+                        );
+                      })
+                      .where((id) => id.isNotEmpty)
+                      .toSet() ??
+                  <String>{};
+
+              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: widget.userService.searchUserProfiles(_query),
+                builder: (context, snapshot) {
+                  final results =
+                      snapshot.data?.docs
+                          .where((doc) => friendIds.contains(doc.id))
+                          .toList() ??
+                      [];
+                  final isLoading =
+                      friendshipSnapshot.connectionState ==
+                          ConnectionState.waiting ||
+                      snapshot.connectionState == ConnectionState.waiting;
+                  final error = friendshipSnapshot.error ?? snapshot.error;
+
+                  return CupertinoListSection.insetGrouped(
+                    margin: KithubUi.sectionMargin,
+                    backgroundColor: CupertinoColors.transparent,
+                    decoration: KithubUi.sectionDecoration(context),
+                    header: const Text('Results'),
+                    children: [
+                      if (isLoading)
+                        const CupertinoListTile(title: Text('Searching...')),
+                      if (error != null)
+                        CupertinoListTile(
+                          title: const Text('Search failed'),
+                          subtitle: Text(error.toString()),
+                        ),
+                      if (error == null && !isLoading && results.isEmpty)
+                        const CupertinoListTile(
+                          title: Text('No friends found'),
+                          subtitle: Text(
+                            'Only accepted friends can be added to groups.',
+                          ),
+                        ),
+                      for (final profile in results)
+                        _SearchResultRow(
+                          profile: profile,
+                          onAdd: widget.onAddMember,
+                        ),
+                    ],
+                  );
+                },
               );
             },
           ),

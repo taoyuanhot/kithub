@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/cupertino.dart';
 
 import '../data/services/booking_service.dart';
@@ -66,6 +67,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
     var end = dateOnly(currentEnd.toDate().subtract(const Duration(days: 1)));
     var month = DateTime(start.year, start.month);
     var rightMonth = DateTime(start.year, start.month + 1);
+    var isSelectingRangeEnd = false;
     await showCupertinoModalPopup<void>(
       context: context,
       builder: (context) {
@@ -135,12 +137,15 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                       onSelectDate: (date) {
                         final picked = dateOnly(date);
                         setModalState(() {
-                          if (picked.isBefore(start) ||
+                          if (!isSelectingRangeEnd ||
+                              picked.isBefore(start) ||
                               picked.isAtSameMomentAs(start)) {
                             start = picked;
                             end = picked;
+                            isSelectingRangeEnd = true;
                           } else {
                             end = picked;
+                            isSelectingRangeEnd = false;
                           }
                         });
                       },
@@ -181,10 +186,16 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
             }
 
             final status = booking['status'] as String? ?? 'pending';
-            final isOwner = booking['owner_user_id'] == widget.userId;
-            final isBorrower = booking['borrower_user_id'] == widget.userId;
+            final currentUserId = _currentAuthUserId() ?? widget.userId;
+            final isOwner = booking['owner_user_id'] == currentUserId;
+            final isBorrower = booking['borrower_user_id'] == currentUserId;
             final canChangeDates =
                 (isOwner || isBorrower) && status == 'pending';
+            final detailMode = isOwner
+                ? 'lending'
+                : isBorrower
+                ? 'borrowing'
+                : widget.mode;
 
             return WebPageContainer(
               child: ListView(
@@ -195,7 +206,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                         CupertinoColors.secondarySystemGroupedBackground,
                     decoration: KithubUi.sectionDecoration(context),
                     header: Text(
-                      _titleForMode(widget.mode),
+                      _titleForMode(detailMode),
                       style: KithubUi.titleStyle(context),
                     ),
                     children: [
@@ -226,95 +237,64 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                         booking['borrower_user_id'] as String? ?? '',
                     ownerUserId: booking['owner_user_id'] as String? ?? '',
                   ),
-                  CupertinoListSection.insetGrouped(
-                    margin: KithubUi.sectionMargin,
-                    backgroundColor:
-                        CupertinoColors.secondarySystemGroupedBackground,
-                    decoration: KithubUi.sectionDecoration(context),
-                    header: Text(
-                      'Actions',
-                      style: KithubUi.titleStyle(context),
-                    ),
-                    children: [
+                  _BookingActionsPanel(
+                    isSaving: _isSaving,
+                    message: _message,
+                    actions: [
                       if (canChangeDates)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          child: CupertinoButton.filled(
-                            onPressed: _isSaving
-                                ? null
-                                : () => _editDates(booking),
-                            child: const Text('Edit Dates'),
-                          ),
+                        _BookingAction(
+                          label: 'Edit Dates',
+                          onPressed: () => _editDates(booking),
+                          isPrimary: true,
                         ),
                       if (isOwner && status == 'pending') ...[
-                        CupertinoListTile(
-                          title: const Text('Approve'),
-                          onTap: _isSaving
-                              ? null
-                              : () => _run(_bookingService.approveBooking),
+                        _BookingAction(
+                          label: 'Approve',
+                          onPressed: () => _run(_bookingService.approveBooking),
+                          isPrimary: true,
                         ),
-                        CupertinoListTile(
-                          title: const Text('Reject'),
-                          onTap: _isSaving
-                              ? null
-                              : () => _run(_bookingService.rejectBooking),
+                        _BookingAction(
+                          label: 'Reject',
+                          onPressed: () => _run(_bookingService.rejectBooking),
+                          isDestructive: true,
                         ),
                       ],
                       if (isOwner && status == 'approved') ...[
-                        CupertinoListTile(
-                          title: const Text('Move Back to Pending'),
-                          onTap: _isSaving
-                              ? null
-                              : () => _run(_bookingService.markPending),
+                        _BookingAction(
+                          label: 'Move Back to Pending',
+                          onPressed: () => _run(_bookingService.markPending),
                         ),
-                        CupertinoListTile(
-                          title: const Text('Reject'),
-                          onTap: _isSaving
-                              ? null
-                              : () => _run(_bookingService.rejectBooking),
+                        _BookingAction(
+                          label: 'Reject',
+                          onPressed: () => _run(_bookingService.rejectBooking),
+                          isDestructive: true,
                         ),
                       ],
                       if (isBorrower &&
                           (status == 'pending' || status == 'approved'))
-                        CupertinoListTile(
-                          title: const Text('Cancel'),
-                          onTap: _isSaving
-                              ? null
-                              : () => _run(_bookingService.cancelBooking),
+                        _BookingAction(
+                          label: 'Cancel',
+                          onPressed: () => _run(_bookingService.cancelBooking),
+                          isDestructive: true,
                         ),
                       if (isOwner && status == 'approved')
-                        CupertinoListTile(
-                          title: const Text('Mark Picked Up'),
-                          onTap: _isSaving
-                              ? null
-                              : () => _run(_bookingService.markPickedUp),
+                        _BookingAction(
+                          label: 'Mark Picked Up',
+                          onPressed: () => _run(_bookingService.markPickedUp),
+                          isPrimary: true,
                         ),
                       if (isOwner && status == 'picked_up') ...[
-                        CupertinoListTile(
-                          title: const Text('Move Back to Approved'),
-                          onTap: _isSaving
-                              ? null
-                              : () => _run(_bookingService.revertToApproved),
+                        _BookingAction(
+                          label: 'Move Back to Approved',
+                          onPressed: () =>
+                              _run(_bookingService.revertToApproved),
                         ),
-                        CupertinoListTile(
-                          title: const Text('Mark Returned'),
-                          onTap: _isSaving
-                              ? null
-                              : () => _run(_bookingService.markReturned),
+                        _BookingAction(
+                          label: 'Mark Returned',
+                          onPressed: () => _run(_bookingService.markReturned),
+                          isPrimary: true,
                         ),
                       ],
-                      if (_isSaving)
-                        const CupertinoListTile(
-                          title: CupertinoActivityIndicator(),
-                        ),
-                      if (_message != null)
-                        CupertinoListTile(
-                          title: const Text('Error'),
-                          subtitle: Text(_message!),
-                        ),
                     ],
                   ),
                 ],
@@ -333,6 +313,128 @@ String _titleForMode(String? mode) {
     'lending' => 'Lending Booking',
     _ => 'Booking',
   };
+}
+
+String? _currentAuthUserId() {
+  try {
+    return FirebaseAuth.instance.currentUser?.uid;
+  } catch (_) {
+    return null;
+  }
+}
+
+class _BookingAction {
+  const _BookingAction({
+    required this.label,
+    required this.onPressed,
+    this.isPrimary = false,
+    this.isDestructive = false,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final bool isPrimary;
+  final bool isDestructive;
+}
+
+class _BookingActionsPanel extends StatelessWidget {
+  const _BookingActionsPanel({
+    required this.actions,
+    required this.isSaving,
+    required this.message,
+  });
+
+  final List<_BookingAction> actions;
+  final bool isSaving;
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: KithubUi.sectionMargin,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text('Actions', style: KithubUi.titleStyle(context)),
+          ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: KithubUi.sectionDecoration(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (actions.isEmpty)
+                  Text(
+                    'No actions available',
+                    style: KithubUi.detailStyle(context),
+                  )
+                else
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final action in actions)
+                        _BookingActionButton(
+                          action: action,
+                          isSaving: isSaving,
+                        ),
+                    ],
+                  ),
+                if (isSaving) ...[
+                  const SizedBox(height: 14),
+                  const Center(child: CupertinoActivityIndicator()),
+                ],
+                if (message != null) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    message!,
+                    style: CupertinoTheme.of(context).textTheme.textStyle
+                        .copyWith(color: CupertinoColors.systemRed),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BookingActionButton extends StatelessWidget {
+  const _BookingActionButton({required this.action, required this.isSaving});
+
+  final _BookingAction action;
+  final bool isSaving;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 132),
+      child: CupertinoButton(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        color: action.isPrimary
+            ? CupertinoColors.activeBlue
+            : action.isDestructive
+            ? CupertinoColors.systemRed
+            : CupertinoColors.systemGrey5.resolveFrom(context),
+        onPressed: isSaving ? null : action.onPressed,
+        child: Text(
+          action.label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: action.isPrimary || action.isDestructive
+                ? CupertinoColors.white
+                : CupertinoColors.label.resolveFrom(context),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _BookingEditCalendar extends StatelessWidget {

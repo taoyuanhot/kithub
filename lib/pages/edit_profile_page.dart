@@ -187,6 +187,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     ],
                   ),
                   const SizedBox(height: 16),
+                  if (_message != null) ...[
+                    Text(_message!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                  ],
                   CupertinoButton.filled(
                     onPressed: _isSaving ? null : _save,
                     child: _isSaving
@@ -195,10 +199,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           )
                         : const Text('Save Profile'),
                   ),
-                  if (_message != null) ...[
-                    const SizedBox(height: 12),
-                    Text(_message!, textAlign: TextAlign.center),
-                  ],
                 ],
               ),
             );

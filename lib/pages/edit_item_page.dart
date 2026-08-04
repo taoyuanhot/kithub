@@ -28,6 +28,26 @@ class EditItemPage extends StatefulWidget {
   State<EditItemPage> createState() => _EditItemPageState();
 }
 
+class _EditItemDraft {
+  bool hasLocalEdits = false;
+  String title = '';
+  String description = '';
+  String brand = '';
+  String model = '';
+  String size = '';
+  String category = 'camping';
+  String condition = 'good';
+  String status = 'active';
+  int? googleProductCategoryId;
+  String? googleProductCategoryPath;
+  String? selectedAddressId;
+  String? selectedLocationText;
+  num? selectedLatitude;
+  num? selectedLongitude;
+  Set<String> selectedGroupIds = {};
+  bool didLoadVisibility = false;
+}
+
 class _EditItemPageState extends State<EditItemPage> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
@@ -49,17 +69,102 @@ class _EditItemPageState extends State<EditItemPage> {
   Set<String> _selectedGroupIds = {};
   bool _didLoadItem = false;
   bool _didLoadVisibility = false;
+  bool _isLoadingVisibility = false;
+  bool _isApplyingDraft = false;
+  bool _isLeavingAfterSave = false;
   bool _isSaving = false;
   String? _message;
+  final _draft = _EditItemDraft();
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController.addListener(_syncDraft);
+    _descriptionController.addListener(_syncDraft);
+    _brandController.addListener(_syncDraft);
+    _modelController.addListener(_syncDraft);
+    _sizeController.addListener(_syncDraft);
+  }
 
   @override
   void dispose() {
+    _titleController.removeListener(_syncDraft);
+    _descriptionController.removeListener(_syncDraft);
+    _brandController.removeListener(_syncDraft);
+    _modelController.removeListener(_syncDraft);
+    _sizeController.removeListener(_syncDraft);
     _titleController.dispose();
     _descriptionController.dispose();
     _brandController.dispose();
     _modelController.dispose();
     _sizeController.dispose();
     super.dispose();
+  }
+
+  void _syncDraft() {
+    if (_isApplyingDraft) {
+      return;
+    }
+    final wasClean = !_draft.hasLocalEdits;
+    _draft
+      ..hasLocalEdits = true
+      ..title = _titleController.text
+      ..description = _descriptionController.text
+      ..brand = _brandController.text
+      ..model = _modelController.text
+      ..size = _sizeController.text
+      ..category = _category
+      ..condition = _condition
+      ..status = _status
+      ..googleProductCategoryId = _googleProductCategoryId
+      ..googleProductCategoryPath = _googleProductCategoryPath
+      ..selectedAddressId = _selectedAddressId
+      ..selectedLocationText = _selectedLocationText
+      ..selectedLatitude = _selectedLatitude
+      ..selectedLongitude = _selectedLongitude
+      ..selectedGroupIds = Set<String>.from(_selectedGroupIds)
+      ..didLoadVisibility = _didLoadVisibility;
+    if (wasClean && mounted) {
+      setState(() {});
+    }
+  }
+
+  void _clearDraft() {
+    _draft.hasLocalEdits = false;
+  }
+
+  Future<bool> _confirmDiscardChanges() async {
+    if (!_draft.hasLocalEdits) {
+      return true;
+    }
+    final discard = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: const Text('Discard unsaved changes?'),
+        content: const Text(
+          'You have changes that have not been saved. Leave without saving?',
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep Editing'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    return discard == true;
+  }
+
+  Future<void> _handleBlockedPop() async {
+    if (await _confirmDiscardChanges() && mounted) {
+      _clearDraft();
+      Navigator.of(context).pop();
+    }
   }
 
   void _openAddresses() {
@@ -74,12 +179,28 @@ class _EditItemPageState extends State<EditItemPage> {
     if (_didLoadVisibility) {
       return;
     }
-    _didLoadVisibility = true;
-    final groupIds = await _itemService.getItemVisibilityGroupIds(
-      widget.itemId,
-    );
-    if (mounted) {
-      setState(() => _selectedGroupIds = groupIds);
+    if (_isLoadingVisibility) {
+      return;
+    }
+    _isLoadingVisibility = true;
+    try {
+      final groupIds = await _itemService.getItemVisibilityGroupIds(
+        widget.itemId,
+      );
+      if (mounted) {
+        setState(() {
+          _selectedGroupIds = groupIds;
+          _didLoadVisibility = true;
+          _draft.selectedGroupIds = Set<String>.from(groupIds);
+          _draft.didLoadVisibility = true;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _message = '$error');
+      }
+    } finally {
+      _isLoadingVisibility = false;
     }
   }
 
@@ -115,11 +236,22 @@ class _EditItemPageState extends State<EditItemPage> {
         longitude: _selectedLongitude,
         visibleGroupIds: _selectedGroupIds.toList(),
       );
-      setState(() => _message = 'Item saved.');
+      _clearDraft();
+      if (mounted) {
+        setState(() {
+          _isLeavingAfterSave = true;
+          _isSaving = false;
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            Navigator.of(context).pop();
+          }
+        });
+      }
     } catch (error) {
       setState(() => _message = '$error');
     } finally {
-      if (mounted) {
+      if (mounted && !_isLeavingAfterSave) {
         setState(() => _isSaving = false);
       }
     }
@@ -128,180 +260,208 @@ class _EditItemPageState extends State<EditItemPage> {
   @override
   Widget build(BuildContext context) {
     _loadVisibility();
-    return CupertinoPageScaffold(
-      navigationBar: CupertinoNavigationBar(
-        transitionBetweenRoutes: false,
-        middle: const KithubNavTitle('Edit Item'),
-        trailing: ReportIssueButton(
-          userId: widget.userId,
-          pageName: 'Edit Item',
-          contextData: {'item_id': widget.itemId},
+    return PopScope(
+      canPop: !_draft.hasLocalEdits || _isLeavingAfterSave,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _handleBlockedPop();
+        }
+      },
+      child: CupertinoPageScaffold(
+        navigationBar: CupertinoNavigationBar(
+          transitionBetweenRoutes: false,
+          middle: const KithubNavTitle('Edit Item'),
+          trailing: ReportIssueButton(
+            userId: widget.userId,
+            pageName: 'Edit Item',
+            contextData: {'item_id': widget.itemId},
+          ),
         ),
-      ),
-      child: SafeArea(
-        child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: _itemService.watchItem(widget.itemId),
-          builder: (context, itemSnapshot) {
-            final item = itemSnapshot.data?.data();
-            if (itemSnapshot.hasError) {
-              return Center(child: Text('${itemSnapshot.error}'));
-            }
-            if (!itemSnapshot.hasData || item == null) {
-              return const Center(child: CupertinoActivityIndicator());
-            }
-            if (!_didLoadItem) {
-              _titleController.text = item['title'] as String? ?? '';
-              _descriptionController.text =
-                  item['description'] as String? ?? '';
-              _brandController.text = item['brand'] as String? ?? '';
-              _modelController.text = item['model'] as String? ?? '';
-              _sizeController.text = item['size_label'] as String? ?? '';
-              _selectedLocationText = item['location_text'] as String?;
-              _selectedLatitude = item['latitude'] as num?;
-              _selectedLongitude = item['longitude'] as num?;
-              _category = item['category'] as String? ?? 'camping';
-              _condition = item['condition'] as String? ?? 'good';
-              _status = item['status'] as String? ?? 'active';
-              _selectedAddressId = item['address_id'] as String?;
-              _googleProductCategoryId =
-                  item['google_product_category_id'] as int?;
-              _googleProductCategoryPath =
-                  item['google_product_category_path'] as String?;
-              _didLoadItem = true;
-            }
+        child: SafeArea(
+          child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: _itemService.watchItem(widget.itemId),
+            builder: (context, itemSnapshot) {
+              final item = itemSnapshot.data?.data();
+              if (itemSnapshot.hasError) {
+                return Center(child: Text('${itemSnapshot.error}'));
+              }
+              if (!itemSnapshot.hasData || item == null) {
+                return const Center(child: CupertinoActivityIndicator());
+              }
+              if (!_didLoadItem) {
+                _isApplyingDraft = true;
+                _titleController.text = item['title'] as String? ?? '';
+                _descriptionController.text =
+                    item['description'] as String? ?? '';
+                _brandController.text = item['brand'] as String? ?? '';
+                _modelController.text = item['model'] as String? ?? '';
+                _sizeController.text = item['size_label'] as String? ?? '';
+                _selectedLocationText = item['location_text'] as String?;
+                _selectedLatitude = item['latitude'] as num?;
+                _selectedLongitude = item['longitude'] as num?;
+                _category = item['category'] as String? ?? 'camping';
+                _condition = item['condition'] as String? ?? 'good';
+                final itemStatus = item['status'] as String? ?? 'active';
+                _status = itemStatus == 'active' ? 'active' : 'paused';
+                _selectedAddressId = item['address_id'] as String?;
+                _googleProductCategoryId =
+                    item['google_product_category_id'] as int?;
+                _googleProductCategoryPath =
+                    item['google_product_category_path'] as String?;
+                _didLoadItem = true;
+                _isApplyingDraft = false;
+              }
 
-            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: GroupService().watchOwnedGroups(widget.userId),
-              builder: (context, groupSnapshot) {
-                final groups = groupSnapshot.data?.docs ?? [];
-                return WebPageContainer(
-                  child: ListView(
-                    children: [
-                      CupertinoFormSection.insetGrouped(
-                        margin: KithubUi.sectionMargin,
-                        backgroundColor: CupertinoColors.transparent,
-                        decoration: KithubUi.sectionDecoration(context),
-                        header: const Text('Item'),
-                        children: [
-                          KithubTextFieldRow(
-                            controller: _titleController,
-                            label: 'Title',
-                          ),
-                          KithubTextAreaRow(
-                            controller: _descriptionController,
-                            label: 'Notes',
-                            placeholder: 'Optional notes',
-                            maxLines: 3,
-                          ),
-                          KithubTextFieldRow(
-                            controller: _brandController,
-                            label: 'Brand',
-                          ),
-                          KithubTextFieldRow(
-                            controller: _modelController,
-                            label: 'Model',
-                          ),
-                          KithubTextFieldRow(
-                            controller: _sizeController,
-                            label: 'Size',
-                          ),
-                          CupertinoFormRow(
-                            prefix: const Text('Condition'),
-                            child: CupertinoSlidingSegmentedControl<String>(
-                              groupValue: _condition,
-                              children: const {
-                                'new': Text('New'),
-                                'good': Text('Good'),
-                                'worn': Text('Worn'),
-                              },
-                              onValueChanged: (value) {
-                                if (value != null) {
-                                  setState(() => _condition = value);
-                                }
-                              },
+              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: GroupService().watchOwnedGroups(widget.userId),
+                builder: (context, groupSnapshot) {
+                  final groups = groupSnapshot.data?.docs ?? [];
+                  return WebPageContainer(
+                    child: ListView(
+                      children: [
+                        CupertinoFormSection.insetGrouped(
+                          margin: KithubUi.sectionMargin,
+                          backgroundColor: CupertinoColors.transparent,
+                          decoration: KithubUi.sectionDecoration(context),
+                          header: const Text('Item'),
+                          children: [
+                            KithubTextFieldRow(
+                              controller: _titleController,
+                              label: 'Title',
                             ),
-                          ),
-                          CupertinoFormRow(
-                            prefix: const Text('Status'),
-                            child: CupertinoSlidingSegmentedControl<String>(
-                              groupValue: _status,
-                              children: const {
-                                'active': Text('Active'),
-                                'paused': Text('Paused'),
-                                'archived': Text('Archive'),
-                              },
-                              onValueChanged: (value) {
-                                if (value != null) {
-                                  setState(() => _status = value);
-                                }
-                              },
+                            KithubTextAreaRow(
+                              controller: _descriptionController,
+                              label: 'Notes',
+                              placeholder: 'Optional notes',
+                              maxLines: 3,
                             ),
-                          ),
-                        ],
-                      ),
-                      ProductTaxonomyPicker(
-                        selectedId: _googleProductCategoryId,
-                        selectedPath: _googleProductCategoryPath,
-                        suggestedQuery: _titleController.text,
-                        onChanged: (category) {
-                          setState(() {
-                            _googleProductCategoryId = category.id;
-                            _googleProductCategoryPath = category.path;
-                            _category = _categoryFromTaxonomy(category.path);
-                          });
-                        },
-                      ),
-                      AddressSelector(
-                        userId: widget.userId,
-                        addressService: _addressService,
-                        selectedAddressId: _selectedAddressId,
-                        onManageAddresses: _openAddresses,
-                        onSelected: (address) {
-                          final data = address.data();
-                          setState(() {
-                            _selectedAddressId = address.id;
-                            _selectedLocationText =
-                                data['address_text'] as String?;
-                            _selectedLatitude = data['latitude'] as num?;
-                            _selectedLongitude = data['longitude'] as num?;
-                          });
-                        },
-                      ),
-                      _EditableImagesSection(
-                        itemId: widget.itemId,
-                        ownerUserId: widget.userId,
-                        itemService: _itemService,
-                      ),
-                      GroupSelector(
-                        groups: groups,
-                        selectedGroupIds: _selectedGroupIds,
-                        onChanged: (value) =>
-                            setState(() => _selectedGroupIds = value),
-                      ),
-                      _UnavailableEditor(
-                        itemId: widget.itemId,
-                        ownerUserId: widget.userId,
-                        itemService: _itemService,
-                      ),
-                      const SizedBox(height: 16),
-                      CupertinoButton.filled(
-                        onPressed: _isSaving ? null : _save,
-                        child: _isSaving
-                            ? const CupertinoActivityIndicator(
-                                color: CupertinoColors.white,
-                              )
-                            : const Text('Save Item'),
-                      ),
-                      if (_message != null) ...[
+                            KithubTextFieldRow(
+                              controller: _brandController,
+                              label: 'Brand',
+                            ),
+                            KithubTextFieldRow(
+                              controller: _modelController,
+                              label: 'Model',
+                            ),
+                            KithubTextFieldRow(
+                              controller: _sizeController,
+                              label: 'Size',
+                            ),
+                            CupertinoFormRow(
+                              prefix: const Text('Condition'),
+                              child: CupertinoSlidingSegmentedControl<String>(
+                                groupValue: _condition,
+                                children: const {
+                                  'new': Text('New'),
+                                  'good': Text('Good'),
+                                  'worn': Text('Worn'),
+                                },
+                                onValueChanged: (value) {
+                                  if (value != null) {
+                                    setState(() {
+                                      _condition = value;
+                                      _syncDraft();
+                                    });
+                                  }
+                                },
+                              ),
+                            ),
+                            CupertinoFormRow(
+                              prefix: const Text('Status'),
+                              child: CupertinoSlidingSegmentedControl<String>(
+                                groupValue: _status,
+                                children: const {
+                                  'active': Text('Active'),
+                                  'paused': Text('Paused'),
+                                },
+                                onValueChanged: (value) {
+                                  if (value != null) {
+                                    setState(() {
+                                      _status = value;
+                                      _syncDraft();
+                                    });
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        ProductTaxonomyPicker(
+                          selectedId: _googleProductCategoryId,
+                          selectedPath: _googleProductCategoryPath,
+                          suggestedQuery: _titleController.text,
+                          onChanged: (category) {
+                            setState(() {
+                              _googleProductCategoryId = category.id;
+                              _googleProductCategoryPath = category.path;
+                              _category = _categoryFromTaxonomy(category.path);
+                              _syncDraft();
+                            });
+                          },
+                        ),
+                        AddressSelector(
+                          userId: widget.userId,
+                          addressService: _addressService,
+                          selectedAddressId: _selectedAddressId,
+                          onManageAddresses: _openAddresses,
+                          onSelected: (address) {
+                            final data = address.data();
+                            setState(() {
+                              _selectedAddressId = address.id;
+                              _selectedLocationText =
+                                  data['address_text'] as String?;
+                              _selectedLatitude = data['latitude'] as num?;
+                              _selectedLongitude = data['longitude'] as num?;
+                              _syncDraft();
+                            });
+                          },
+                        ),
+                        _EditableImagesSection(
+                          itemId: widget.itemId,
+                          ownerUserId: widget.userId,
+                          itemService: _itemService,
+                        ),
+                        GroupSelector(
+                          groups: groups,
+                          selectedGroupIds: _selectedGroupIds,
+                          onChanged: (value) => setState(() {
+                            _selectedGroupIds = value;
+                            _didLoadVisibility = true;
+                            _syncDraft();
+                          }),
+                        ),
+                        _UnavailableEditor(
+                          itemId: widget.itemId,
+                          ownerUserId: widget.userId,
+                          itemService: _itemService,
+                        ),
                         const SizedBox(height: 16),
-                        Text(_message!, textAlign: TextAlign.center),
+                        if (_message != null) ...[
+                          Text(
+                            _message!,
+                            textAlign: TextAlign.center,
+                            style: CupertinoTheme.of(context)
+                                .textTheme
+                                .textStyle
+                                .copyWith(color: CupertinoColors.systemRed),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        CupertinoButton.filled(
+                          onPressed: _isSaving ? null : _save,
+                          child: _isSaving
+                              ? const CupertinoActivityIndicator(
+                                  color: CupertinoColors.white,
+                                )
+                              : const Text('Save Item'),
+                        ),
                       ],
-                    ],
-                  ),
-                );
-              },
-            );
-          },
+                    ),
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -616,6 +776,15 @@ class _UnavailableEditorState extends State<_UnavailableEditor> {
               ),
             ),
             DateRangeSelectionTile(startDate: _startDate, endDate: _endDate),
+            if (_message != null)
+              CupertinoListTile(
+                title: Text(_message!),
+                leading: Icon(
+                  _message!.contains('added')
+                      ? CupertinoIcons.check_mark_circled
+                      : CupertinoIcons.exclamationmark_triangle,
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: CupertinoButton.filled(
@@ -629,15 +798,6 @@ class _UnavailableEditorState extends State<_UnavailableEditor> {
                       ),
               ),
             ),
-            if (_message != null)
-              CupertinoListTile(
-                title: Text(_message!),
-                leading: Icon(
-                  _message!.contains('added')
-                      ? CupertinoIcons.check_mark_circled
-                      : CupertinoIcons.exclamationmark_triangle,
-                ),
-              ),
             if (snapshot.hasError)
               CupertinoListTile(
                 title: const Text('Could not load unavailable blocks'),

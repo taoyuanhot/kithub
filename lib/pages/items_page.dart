@@ -72,6 +72,14 @@ class _ItemsPageState extends State<ItemsPage> {
     }
   }
 
+  Future<void> _pauseItem(String itemId) {
+    return ItemService().updateItemStatus(itemId: itemId, status: 'paused');
+  }
+
+  Future<void> _activateItem(String itemId) {
+    return ItemService().updateItemStatus(itemId: itemId, status: 'active');
+  }
+
   @override
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
@@ -103,7 +111,6 @@ class _ItemsPageState extends State<ItemsPage> {
                             'all': Text('All'),
                             'active': Text('Active'),
                             'paused': Text('Paused'),
-                            'archived': Text('Archived'),
                           },
                           onValueChanged: (value) {
                             if (value != null) {
@@ -170,6 +177,8 @@ class _ItemsPageState extends State<ItemsPage> {
                             return _OwnedItemRow(
                               item: item,
                               userId: widget.userId,
+                              onPause: () => _pauseItem(item.id),
+                              onActivate: () => _activateItem(item.id),
                               onDelete: () => _confirmDelete(
                                 context,
                                 item.id,
@@ -214,11 +223,15 @@ class _OwnedItemRow extends StatelessWidget {
   const _OwnedItemRow({
     required this.item,
     required this.userId,
+    required this.onPause,
+    required this.onActivate,
     required this.onDelete,
   });
 
   final QueryDocumentSnapshot<Map<String, dynamic>> item;
   final String userId;
+  final Future<void> Function() onPause;
+  final Future<void> Function() onActivate;
   final VoidCallback onDelete;
 
   @override
@@ -239,6 +252,7 @@ class _OwnedItemRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(KithubUi.radius),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ItemThumbnail(imageUrl: data['cover_image_url'] as String?, size: 96),
           const SizedBox(width: 16),
@@ -271,27 +285,128 @@ class _OwnedItemRow extends StatelessWidget {
               ],
             ),
           ),
-          CupertinoButton(
-            padding: EdgeInsets.zero,
-            onPressed: () {
-              Navigator.of(context).push(
-                CupertinoPageRoute<void>(
-                  builder: (_) =>
-                      ItemDetailPage(itemId: item.id, userId: userId),
+          const SizedBox(width: 14),
+          _ItemActionStack(
+            actions: [
+              _ItemRowAction(
+                label: 'Manage',
+                onPressed: () {
+                  Navigator.of(context).push(
+                    CupertinoPageRoute<void>(
+                      builder: (_) =>
+                          ItemDetailPage(itemId: item.id, userId: userId),
+                    ),
+                  );
+                },
+                isPrimary: true,
+              ),
+              if (status == 'active')
+                _ItemRowAction(label: 'Pause', onPressed: onPause)
+              else if (status == 'paused') ...[
+                _ItemRowAction(
+                  label: 'Activate',
+                  onPressed: onActivate,
+                  isSuccess: true,
                 ),
-              );
-            },
-            child: const Text('Manage'),
-          ),
-          CupertinoButton(
-            padding: EdgeInsets.zero,
-            onPressed: onDelete,
-            child: const Icon(
-              CupertinoIcons.delete,
-              color: CupertinoColors.systemRed,
-            ),
+                _ItemRowAction(
+                  label: 'Delete',
+                  onPressed: onDelete,
+                  isDestructive: true,
+                ),
+              ],
+            ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ItemRowAction {
+  const _ItemRowAction({
+    required this.label,
+    required this.onPressed,
+    this.isPrimary = false,
+    this.isSuccess = false,
+    this.isDestructive = false,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final bool isPrimary;
+  final bool isSuccess;
+  final bool isDestructive;
+}
+
+class _ItemActionStack extends StatelessWidget {
+  const _ItemActionStack({required this.actions});
+
+  final List<_ItemRowAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 88,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var index = 0; index < actions.length; index++) ...[
+            if (index > 0) const SizedBox(height: 8),
+            _ItemActionButton(action: actions[index]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ItemActionButton extends StatelessWidget {
+  const _ItemActionButton({required this.action});
+
+  final _ItemRowAction action;
+
+  @override
+  Widget build(BuildContext context) {
+    final background = action.isPrimary
+        ? CupertinoColors.activeBlue
+        : action.isSuccess
+        ? CupertinoColors.activeGreen
+        : action.isDestructive
+        ? CupertinoColors.systemRed.withValues(alpha: 0.12)
+        : CupertinoColors.systemGrey5.resolveFrom(context);
+    final foreground = action.isPrimary
+        ? CupertinoColors.white
+        : action.isSuccess
+        ? CupertinoColors.white
+        : action.isDestructive
+        ? CupertinoColors.systemRed.resolveFrom(context)
+        : CupertinoColors.label.resolveFrom(context);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: action.onPressed,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(7),
+          border: action.isDestructive
+              ? Border.all(
+                  color: CupertinoColors.systemRed.withValues(alpha: 0.2),
+                )
+              : null,
+        ),
+        child: Text(
+          action.label,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: foreground,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
     );
   }

@@ -11,6 +11,7 @@ import '../widgets/date_range_calendar.dart';
 import '../widgets/item_cover_thumbnail.dart';
 import '../widgets/item_thumbnail.dart';
 import '../widgets/kithub_ui.dart';
+import '../widgets/kithub_tab_router.dart';
 import '../widgets/report_issue_button.dart';
 import '../widgets/web_page_container.dart';
 import 'booking_detail_page.dart';
@@ -271,17 +272,28 @@ class _InlineBorrowRequest extends StatefulWidget {
   State<_InlineBorrowRequest> createState() => _InlineBorrowRequestState();
 }
 
+class _InlineBorrowRequestDraft {
+  _InlineBorrowRequestDraft(DateTime defaultStart)
+    : startDate = defaultStart,
+      visibleMonth = DateTime(defaultStart.year, defaultStart.month),
+      rightVisibleMonth = DateTime(defaultStart.year, defaultStart.month + 1);
+
+  String message = '';
+  DateTime startDate;
+  DateTime? endDate;
+  DateTime visibleMonth;
+  DateTime rightVisibleMonth;
+}
+
 class _InlineBorrowRequestState extends State<_InlineBorrowRequest> {
+  static final Map<String, _InlineBorrowRequestDraft> _drafts = {};
+
   final _messageController = TextEditingController();
   final _bookingService = BookingService();
-  late DateTime _startDate = dateOnly(
-    DateTime.now().add(const Duration(days: 1)),
-  );
-  late DateTime _visibleMonth = DateTime(_startDate.year, _startDate.month);
-  late DateTime _rightVisibleMonth = DateTime(
-    _startDate.year,
-    _startDate.month + 1,
-  );
+  late final _InlineBorrowRequestDraft _draft;
+  late DateTime _startDate;
+  late DateTime _visibleMonth;
+  late DateTime _rightVisibleMonth;
   DateTime? _endDate;
   bool _isSaving = false;
   String? _message;
@@ -289,9 +301,39 @@ class _InlineBorrowRequestState extends State<_InlineBorrowRequest> {
   DateTime get _endTime => endExclusiveForDate(_endDate ?? _startDate);
 
   @override
+  void initState() {
+    super.initState();
+    final defaultStart = dateOnly(DateTime.now().add(const Duration(days: 1)));
+    _draft = _drafts.putIfAbsent(
+      '${widget.userId}:${widget.itemId}',
+      () => _InlineBorrowRequestDraft(defaultStart),
+    );
+    _messageController.text = _draft.message;
+    _startDate = _draft.startDate;
+    _endDate = _draft.endDate;
+    _visibleMonth = _draft.visibleMonth;
+    _rightVisibleMonth = _draft.rightVisibleMonth;
+    _messageController.addListener(_syncDraft);
+  }
+
+  @override
   void dispose() {
+    _messageController.removeListener(_syncDraft);
     _messageController.dispose();
     super.dispose();
+  }
+
+  void _syncDraft() {
+    _draft
+      ..message = _messageController.text
+      ..startDate = _startDate
+      ..endDate = _endDate
+      ..visibleMonth = _visibleMonth
+      ..rightVisibleMonth = _rightVisibleMonth;
+  }
+
+  void _clearDraft() {
+    _drafts.remove('${widget.userId}:${widget.itemId}');
   }
 
   Future<void> _send() async {
@@ -300,7 +342,7 @@ class _InlineBorrowRequestState extends State<_InlineBorrowRequest> {
       _message = null;
     });
     try {
-      final bookingId = await _bookingService.requestBooking(
+      await _bookingService.requestBooking(
         itemId: widget.itemId,
         ownerUserId: widget.ownerUserId,
         borrowerUserId: widget.userId,
@@ -313,15 +355,11 @@ class _InlineBorrowRequestState extends State<_InlineBorrowRequest> {
       if (!mounted) {
         return;
       }
-      await Navigator.of(context).push(
-        CupertinoPageRoute<void>(
-          builder: (_) => BookingDetailPage(
-            bookingId: bookingId,
-            userId: widget.userId,
-            mode: 'borrowing',
-          ),
-        ),
-      );
+      _clearDraft();
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        KithubTabCommands.showBookings(mode: 'borrowing');
+      });
     } catch (error) {
       setState(() => _message = '$error');
     } finally {
@@ -343,6 +381,7 @@ class _InlineBorrowRequestState extends State<_InlineBorrowRequest> {
       } else {
         _endDate = picked;
       }
+      _syncDraft();
     });
   }
 
@@ -357,40 +396,35 @@ class _InlineBorrowRequestState extends State<_InlineBorrowRequest> {
           rightVisibleMonth: _rightVisibleMonth,
           startDate: _startDate,
           endDate: _endDate,
-          onPreviousMonth: () => setState(
-            () => _visibleMonth = DateTime(
+          onPreviousMonth: () => setState(() {
+            _visibleMonth = DateTime(
               _visibleMonth.year,
               _visibleMonth.month - 1,
-            ),
-          ),
-          onNextMonth: () => setState(
-            () => _visibleMonth = DateTime(
+            );
+            _syncDraft();
+          }),
+          onNextMonth: () => setState(() {
+            _visibleMonth = DateTime(
               _visibleMonth.year,
               _visibleMonth.month + 1,
-            ),
-          ),
-          onPreviousRightMonth: () => setState(
-            () => _rightVisibleMonth = DateTime(
+            );
+            _syncDraft();
+          }),
+          onPreviousRightMonth: () => setState(() {
+            _rightVisibleMonth = DateTime(
               _rightVisibleMonth.year,
               _rightVisibleMonth.month - 1,
-            ),
-          ),
-          onNextRightMonth: () => setState(
-            () => _rightVisibleMonth = DateTime(
+            );
+            _syncDraft();
+          }),
+          onNextRightMonth: () => setState(() {
+            _rightVisibleMonth = DateTime(
               _rightVisibleMonth.year,
               _rightVisibleMonth.month + 1,
-            ),
-          ),
+            );
+            _syncDraft();
+          }),
           onSelectDate: _selectDate,
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: CupertinoButton.filled(
-            onPressed: _isSaving ? null : _send,
-            child: _isSaving
-                ? const CupertinoActivityIndicator(color: CupertinoColors.white)
-                : const Text('Send Request'),
-          ),
         ),
         if (_message != null) ...[
           const SizedBox(height: 10),
@@ -400,6 +434,15 @@ class _InlineBorrowRequestState extends State<_InlineBorrowRequest> {
             style: const TextStyle(color: CupertinoColors.systemRed),
           ),
         ],
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: CupertinoButton.filled(
+            onPressed: _isSaving ? null : _send,
+            child: _isSaving
+                ? const CupertinoActivityIndicator(color: CupertinoColors.white)
+                : const Text('Send Request'),
+          ),
+        ),
       ],
     );
   }
@@ -874,10 +917,6 @@ class _BookingSectionState extends State<_BookingSection> {
               ),
             if (snapshot.hasData && activeBookings.isEmpty)
               const CupertinoListTile(title: Text('No upcoming bookings')),
-            if (_selectedDate != null && selectedBookings.isEmpty)
-              CupertinoListTile(
-                title: Text('No bookings on ${_formatDate(_selectedDate!)}'),
-              ),
             for (final booking in selectedBookings)
               CupertinoListTile(
                 title: Text(booking.data()['status'] as String? ?? 'booking'),
@@ -1183,10 +1222,6 @@ String _formatRange(Map<String, dynamic> data) {
     return '${start.toDate()} -> ${end.toDate()}';
   }
   return 'No time range';
-}
-
-String _formatDate(DateTime date) {
-  return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 }
 
 String _joinNonEmpty(List<Object?> values) {

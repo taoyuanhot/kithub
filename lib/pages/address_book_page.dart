@@ -221,6 +221,10 @@ class _AddressBookPageState extends State<AddressBookPage> {
                       ),
                     ],
                   ),
+                  if (_message != null) ...[
+                    const SizedBox(height: 12),
+                    Text(_message!, textAlign: TextAlign.center),
+                  ],
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(
@@ -245,10 +249,6 @@ class _AddressBookPageState extends State<AddressBookPage> {
                       ],
                     ),
                   ),
-                  if (_message != null) ...[
-                    const SizedBox(height: 12),
-                    Text(_message!, textAlign: TextAlign.center),
-                  ],
                   CupertinoListSection.insetGrouped(
                     margin: KithubUi.sectionMargin,
                     backgroundColor:
