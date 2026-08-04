@@ -108,7 +108,7 @@ class _ReportIssuePageState extends State<ReportIssuePage> {
     return CupertinoPageScaffold(
       navigationBar: const CupertinoNavigationBar(
         transitionBetweenRoutes: false,
-        middle: KithubNavTitle('Report Issues'),
+        middle: KithubNavTitle('Report'),
       ),
       child: SafeArea(
         child: WebPageContainer(

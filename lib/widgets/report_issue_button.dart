@@ -35,7 +35,7 @@ class ReportIssueButton extends StatelessWidget {
           Icon(CupertinoIcons.exclamationmark_bubble),
           SizedBox(width: 6),
           Text(
-            'Report Issues',
+            'Report',
             style: TextStyle(
               inherit: false,
               fontSize: 13,
