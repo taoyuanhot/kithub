@@ -261,10 +261,11 @@ class _ItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = data['title'] as String? ?? 'Untitled item';
-    final category =
-        data['google_product_category_path'] as String? ??
-        data['category'] as String? ??
-        'other';
+    final category = _lastCategoryLabel(
+      data['google_product_category_path'] as String? ??
+          data['category'] as String? ??
+          'other',
+    );
     final condition = data['condition'] as String? ?? 'good';
     final description = data['description'] as String?;
 
@@ -301,6 +302,8 @@ class _ItemRow extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     '$category · $condition',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: CupertinoTheme.of(context).textTheme.textStyle
                         .copyWith(color: CupertinoColors.secondaryLabel),
                   ),
@@ -326,6 +329,15 @@ class _ItemRow extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _lastCategoryLabel(String category) {
+    final parts = category
+        .split('>')
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toList();
+    return parts.isEmpty ? category : parts.last;
   }
 }
 
